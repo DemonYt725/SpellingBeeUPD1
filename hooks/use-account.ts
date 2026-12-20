@@ -1,0 +1,388 @@
+"use client";
+
+import { supabase } from "@/lib/supabase/client";
+import type {
+  ActiveBan,
+  BannedPlayersPage,
+  LeaderboardEntry,
+  Profile,
+  UserStats,
+} from "@/lib/supabase/types";
+import type { Session } from "@supabase/supabase-js";
+import {
+  useCallback,
+  useEffect,
+  useState,
+} from "react";
+
+export interface TypingResultInput {
+  testMode: "time" | "words";
+  amount: number;
+  wordsTyped: number;
+  wpm: number;
+  rawWpm: number;
+  accuracy: number;
+  consistency: number;
+  correctCharacters: number;
+  incorrectCharacters: number;
+  elapsedMs: number;
+}
+
+export interface SpellingWordInput {
+  difficulty: string;
+  challengeLength: number;
+  word: string;
+  wpm: number;
+  elapsedMs: number;
+}
+
+export interface SpellingWordResult {
+  banned: boolean;
+  wpm: number;
+  word: string;
+  reason: string | null;
+}
+
+function formatSupabaseError(error: unknown): string {
+  if (error instanceof Error) {
+    return error.message;
+  }
+
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "message" in error &&
+    typeof error.message === "string"
+  ) {
+    const code =
+      "code" in error && typeof error.code === "string"
+        ? ` (${error.code})`
+        : "";
+    return `${error.message}${code}`;
+  }
+
+  return "Unable to load account data.";
+}
+
+export function useAccount() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [stats, setStats] = useState<UserStats | null>(null);
+  const [ban, setBan] = useState<ActiveBan | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const refreshProfile = useCallback(async (userId: string) => {
+    const { data, error: profileError } = await supabase
+      .from("profiles")
+      .select("id, username, created_at, updated_at, is_owner")
+      .eq("id", userId)
+      .single();
+
+    if (profileError) {
+      throw profileError;
+    }
+
+    setProfile(data);
+  }, []);
+
+  const refreshStats = useCallback(async (userId: string) => {
+    const { data, error: statsError } = await supabase
+      .from("user_stats")
+      .select("*")
+      .eq("user_id", userId)
+      .single();
+
+    if (statsError) {
+      throw statsError;
+    }
+
+    setStats(data);
+  }, []);
+
+  const refreshBan = useCallback(async () => {
+    try {
+      const { data, error: banError } =
+        await supabase.schema("public").rpc("get_current_ban");
+
+      if (banError) {
+        setBan(null);
+        return;
+      }
+
+      setBan(data as ActiveBan | null);
+    } catch {
+      setBan(null);
+    }
+  }, []);
+
+  const refreshAccount = useCallback(
+    async (nextSession: Session | null) => {
+      setSession(nextSession);
+      setProfile(null);
+      setStats(null);
+      setBan(null);
+      setError(null);
+
+      if (nextSession?.user.id) {
+        try {
+          await Promise.all([
+            refreshProfile(nextSession.user.id),
+            refreshStats(nextSession.user.id),
+            refreshBan(),
+          ]);
+        } catch {
+          try {
+            const { error: repairError } =
+              await supabase.schema("public").rpc(
+                "ensure_current_account",
+              );
+
+            if (repairError) {
+              throw repairError;
+            }
+
+            await Promise.all([
+              refreshProfile(nextSession.user.id),
+              refreshStats(nextSession.user.id),
+              refreshBan(),
+            ]);
+          } catch (repairCaughtError) {
+            setError(formatSupabaseError(repairCaughtError));
+          }
+        }
+      }
+    },
+    [refreshBan, refreshProfile, refreshStats],
+  );
+
+  useEffect(() => {
+    let active = true;
+
+    void supabase.auth.getSession().then(({ data }) => {
+      if (!active) {
+        return;
+      }
+
+      void refreshAccount(data.session).finally(() => {
+        if (active) {
+          setLoading(false);
+        }
+      });
+    }).catch(() => {
+      if (active) {
+        setError("Unable to load the account session.");
+        setLoading(false);
+      }
+    });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (!active) {
+        return;
+      }
+
+      void refreshAccount(nextSession);
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, [refreshAccount]);
+
+  const signUp = useCallback(
+    async (email: string, password: string, username: string) => {
+      setError(null);
+
+      const { data, error: signUpError } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: { username },
+        },
+      });
+
+      if (signUpError) {
+        setError(signUpError.message);
+        throw signUpError;
+      }
+
+      if (!data.session) {
+        const confirmationError = new Error(
+          "Email confirmation is enabled in Supabase. Disable it to allow immediate account access.",
+        );
+        setError(confirmationError.message);
+        throw confirmationError;
+      }
+
+      await refreshAccount(data.session);
+    },
+    [refreshAccount],
+  );
+
+  const signIn = useCallback(
+    async (email: string, password: string) => {
+      setError(null);
+
+      const { data, error: signInError } =
+        await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
+
+      if (signInError) {
+        setError(signInError.message);
+        throw signInError;
+      }
+
+      await refreshAccount(data.session);
+    },
+    [refreshAccount],
+  );
+
+  const signOut = useCallback(async () => {
+    setError(null);
+    const { error: signOutError } = await supabase.auth.signOut();
+
+    if (signOutError) {
+      setError(signOutError.message);
+      throw signOutError;
+    }
+
+    await refreshAccount(null);
+  }, [refreshAccount]);
+
+  const retrySetup = useCallback(async () => {
+    setError(null);
+    await refreshAccount(session);
+  }, [refreshAccount, session]);
+
+  const saveTypingResult = useCallback(
+    async (input: TypingResultInput) => {
+      if (!session?.user.id) {
+        return;
+      }
+
+      const { error: rpcError } = await supabase.schema("public").rpc(
+        "record_typing_result",
+        {
+          p_test_mode: input.testMode,
+          p_amount: input.amount,
+          p_words_typed: input.wordsTyped,
+          p_wpm: input.wpm,
+          p_raw_wpm: input.rawWpm,
+          p_accuracy: input.accuracy,
+          p_consistency: input.consistency,
+          p_correct_characters: input.correctCharacters,
+          p_incorrect_characters: input.incorrectCharacters,
+          p_elapsed_ms: input.elapsedMs,
+        },
+      );
+
+      if (rpcError) {
+        throw rpcError;
+      }
+
+      await refreshStats(session.user.id);
+      await refreshBan();
+    },
+    [refreshBan, refreshStats, session],
+  );
+
+  const getBannedPlayers = useCallback(
+    async (page: number): Promise<BannedPlayersPage> => {
+      const { data, error: rpcError } =
+        await supabase.schema("public").rpc(
+          "get_banned_players",
+          { p_page: page },
+        );
+
+      if (rpcError) {
+        throw rpcError;
+      }
+
+      return data as BannedPlayersPage;
+    },
+    [],
+  );
+
+  const unbanPlayer = useCallback(async (username: string) => {
+    const { data, error: rpcError } =
+      await supabase.schema("public").rpc(
+        "admin_unban_player",
+        { p_username: username },
+      );
+
+    if (rpcError) {
+      throw rpcError;
+    }
+
+    return data as boolean;
+  }, []);
+
+  const getLeaderboard = useCallback(
+    async (limit: number): Promise<LeaderboardEntry[]> => {
+      const { data, error: rpcError } =
+        await supabase.schema("public").rpc(
+          "get_spelling_leaderboard",
+          { p_limit: limit },
+        );
+
+      if (rpcError) {
+        throw rpcError;
+      }
+
+      return data as LeaderboardEntry[];
+    },
+    [],
+  );
+
+  const saveSpellingWord = useCallback(
+    async (input: SpellingWordInput) => {
+      if (!session?.user.id) {
+        throw new Error("Authentication required");
+      }
+
+      const { data, error: rpcError } =
+        await supabase.schema("public").rpc(
+        "record_spelling_word",
+        {
+          p_difficulty: input.difficulty,
+          p_challenge_length: input.challengeLength,
+          p_word: input.word,
+          p_wpm: input.wpm,
+          p_elapsed_ms: input.elapsedMs,
+        },
+      );
+
+      if (rpcError) {
+        throw rpcError;
+      }
+
+      await refreshStats(session.user.id);
+      await refreshBan();
+      return data as SpellingWordResult;
+    },
+    [refreshBan, refreshStats, session],
+  );
+
+  return {
+    session,
+    profile,
+    stats,
+    ban,
+    loading,
+    error,
+    signUp,
+    signIn,
+    signOut,
+    retrySetup,
+    saveTypingResult,
+    saveSpellingWord,
+    getBannedPlayers,
+    unbanPlayer,
+    getLeaderboard,
+  };
+}
