@@ -70,6 +70,7 @@ export function useAccount() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [stats, setStats] = useState<UserStats | null>(null);
   const [ban, setBan] = useState<ActiveBan | null>(null);
+  const [banCheckLoading, setBanCheckLoading] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -102,19 +103,14 @@ export function useAccount() {
   }, []);
 
   const refreshBan = useCallback(async () => {
-    try {
-      const { data, error: banError } =
-        await supabase.schema("public").rpc("get_current_ban");
+    const { data, error: banError } =
+      await supabase.schema("public").rpc("get_current_ban", {});
 
-      if (banError) {
-        setBan(null);
-        return;
-      }
-
-      setBan(data as ActiveBan | null);
-    } catch {
-      setBan(null);
+    if (banError) {
+      throw banError;
     }
+
+    setBan(data as ActiveBan | null);
   }, []);
 
   const refreshAccount = useCallback(
@@ -124,6 +120,7 @@ export function useAccount() {
       setStats(null);
       setBan(null);
       setError(null);
+      setBanCheckLoading(Boolean(nextSession?.user.id));
 
       if (nextSession?.user.id) {
         try {
@@ -151,7 +148,11 @@ export function useAccount() {
           } catch (repairCaughtError) {
             setError(formatSupabaseError(repairCaughtError));
           }
+        } finally {
+          setBanCheckLoading(false);
         }
+      } else {
+        setBanCheckLoading(false);
       }
     },
     [refreshBan, refreshProfile, refreshStats],
@@ -376,12 +377,37 @@ export function useAccount() {
     return data as boolean;
   }, []);
 
+  const banPlayer = useCallback(async (username: string) => {
+    const { data, error: rpcError } =
+      await supabase.schema("public").rpc(
+        "admin_ban_player",
+        { p_username: username },
+      );
+
+    if (rpcError) {
+      throw rpcError;
+    }
+
+    return data as boolean;
+  }, []);
+
   const getLeaderboard = useCallback(
-    async (limit: number): Promise<LeaderboardEntry[]> => {
+    async (
+      limit: number,
+      options: {
+        mode: "typing" | "spelling";
+        period: "weekly" | "all_time";
+      },
+    ): Promise<LeaderboardEntry[]> => {
       const { data, error: rpcError } =
         await supabase.schema("public").rpc(
-          "get_spelling_leaderboard",
-          { p_limit: limit },
+          "get_leaderboard",
+          {
+            p_limit: limit,
+            p_metric: "overall",
+            p_mode: options.mode,
+            p_period: options.period,
+          },
         );
 
       if (rpcError) {
@@ -417,6 +443,9 @@ export function useAccount() {
 
       await refreshStats(session.user.id);
       await refreshBan();
+      if (data.banned) {
+        window.dispatchEvent(new Event("account-status-updated"));
+      }
       return data as SpellingWordResult;
     },
     [refreshBan, refreshStats, session],
@@ -427,6 +456,7 @@ export function useAccount() {
     profile,
     stats,
     ban,
+    banCheckLoading,
     loading,
     error,
     signUp,
@@ -439,6 +469,7 @@ export function useAccount() {
     saveTypingResult,
     saveSpellingWord,
     getBannedPlayers,
+    banPlayer,
     unbanPlayer,
     getLeaderboard,
   };

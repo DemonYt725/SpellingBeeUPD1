@@ -20,6 +20,7 @@ import {
   useState,
   type FormEvent,
 } from "react";
+import { createPortal } from "react-dom";
 
 type Account = ReturnType<typeof useAccount>;
 
@@ -40,6 +41,13 @@ function OwnerPanel({ account }: { account: Account }) {
   const [data, setData] = useState<BannedPlayersPage | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [banUsername, setBanUsername] = useState("");
+  const [banSubmitting, setBanSubmitting] = useState(false);
+  const [unbanUsername, setUnbanUsername] = useState<string | null>(null);
+  const [unbanConfirmation, setUnbanConfirmation] = useState<
+    Record<string, string>
+  >({});
   const getBannedPlayers = account.getBannedPlayers;
 
   const loadPage = useCallback(
@@ -48,9 +56,12 @@ function OwnerPanel({ account }: { account: Account }) {
       setError(null);
 
       try {
-        const nextData = await getBannedPlayers(nextPage);
+        let nextData = await getBannedPlayers(nextPage);
+        if (nextData.items.length === 0 && nextPage > nextData.page_count) {
+          nextData = await getBannedPlayers(nextData.page_count);
+        }
         setData(nextData);
-        setPage(nextPage);
+        setPage(nextData.page);
       } catch (caughtError) {
         setError(
           caughtError instanceof Error
@@ -65,13 +76,66 @@ function OwnerPanel({ account }: { account: Account }) {
   );
 
   useEffect(() => {
-    if (open) {
-      const frame = window.requestAnimationFrame(() => {
-        void loadPage(page);
-      });
-      return () => window.cancelAnimationFrame(frame);
+    if (!open) {
+      return;
     }
-  }, [loadPage, open, page]);
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [open]);
+
+  const handleBan = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setActionError(null);
+    setBanSubmitting(true);
+
+    try {
+      const banned = await account.banPlayer(banUsername);
+      if (!banned) {
+        throw new Error("No player has that exact username.");
+      }
+
+      setBanUsername("");
+      await loadPage(1);
+    } catch (caughtError) {
+      setActionError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "Unable to ban this player.",
+      );
+    } finally {
+      setBanSubmitting(false);
+    }
+  };
+
+  const handleUnban = async (username: string) => {
+    setActionError(null);
+    setUnbanUsername(username);
+
+    try {
+      const unbanned = await account.unbanPlayer(username);
+      if (!unbanned) {
+        throw new Error("That player is no longer banned.");
+      }
+
+      setUnbanConfirmation((current) => ({ ...current, [username]: "" }));
+      await loadPage(page);
+    } catch (caughtError) {
+      setActionError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "Unable to unban this player.",
+      );
+    } finally {
+      setUnbanUsername(null);
+    }
+  };
 
   if (!account.profile?.is_owner) {
     return null;
@@ -81,19 +145,28 @@ function OwnerPanel({ account }: { account: Account }) {
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setOpen(true);
+          setPage(1);
+          void loadPage(1);
+        }}
         className="mt-4 flex h-10 w-full items-center justify-center gap-2 border border-yellow-400/40 text-xs text-yellow-300"
       >
         <Crown aria-hidden="true" className="size-4" />
         Owner panel
       </button>
 
-      {open && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-5">
+      {open && createPortal(
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-5"
+          onClick={() => setOpen(false)}
+        >
           <section
             role="dialog"
             aria-label="Owner panel"
-            className="w-full max-w-3xl border border-yellow-400/50 bg-surface p-5 sm:p-7"
+            aria-modal="true"
+            className="max-h-[calc(100dvh-2.5rem)] w-full max-w-3xl overflow-y-auto border border-yellow-400/50 bg-surface p-5 sm:p-7"
+            onClick={(event) => event.stopPropagation()}
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
@@ -115,6 +188,36 @@ function OwnerPanel({ account }: { account: Account }) {
               Banned players
             </p>
 
+            <form onSubmit={handleBan} className="mt-4 flex flex-col gap-2 sm:flex-row">
+              <label className="min-w-0 flex-1">
+                <span className="sr-only">Exact username to ban</span>
+                <input
+                  type="text"
+                  value={banUsername}
+                  onChange={(event) => setBanUsername(event.target.value)}
+                  autoComplete="off"
+                  placeholder="Type the exact username"
+                  className="h-10 w-full border border-line bg-background px-3 text-xs text-white outline-none focus:border-yellow-300"
+                />
+              </label>
+              <button
+                type="submit"
+                disabled={
+                  banSubmitting ||
+                  !banUsername ||
+                  banUsername.trim() !== banUsername
+                }
+                className="h-10 border border-red-500/50 px-4 text-xs text-red-300 disabled:opacity-40"
+              >
+                {banSubmitting ? "Banning..." : "Ban player"}
+              </button>
+            </form>
+
+            {actionError && (
+              <p role="alert" className="mt-3 text-xs text-red-400">
+                {actionError}
+              </p>
+            )}
             {loading && (
               <p className="mt-4 text-xs text-muted">Loading...</p>
             )}
@@ -136,15 +239,36 @@ function OwnerPanel({ account }: { account: Account }) {
                   <p className="mt-2 text-xs text-muted">
                     {formatMetric(item.wpm)} WPM · {item.word}
                   </p>
+                  <label className="mt-4 block">
+                    <span className="sr-only">
+                      Type {item.username} to confirm unban
+                    </span>
+                    <input
+                      type="text"
+                      value={unbanConfirmation[item.username] ?? ""}
+                      onChange={(event) =>
+                        setUnbanConfirmation((current) => ({
+                          ...current,
+                          [item.username]: event.target.value,
+                        }))
+                      }
+                      autoComplete="off"
+                      placeholder={`Type ${item.username} to unban`}
+                      className="h-9 w-full border border-line bg-background px-3 text-xs text-white outline-none focus:border-emerald-400"
+                    />
+                  </label>
                   <button
                     type="button"
-                    onClick={async () => {
-                      await account.unbanPlayer(item.username);
-                      await loadPage(page);
-                    }}
-                    className="mt-4 h-9 w-full border border-emerald-500/50 text-xs text-emerald-300"
+                    disabled={
+                      unbanUsername !== null ||
+                      unbanConfirmation[item.username] !== item.username
+                    }
+                    onClick={() => void handleUnban(item.username)}
+                    className="mt-2 h-9 w-full border border-emerald-500/50 text-xs text-emerald-300 disabled:opacity-40"
                   >
-                    Unban player
+                    {unbanUsername === item.username
+                      ? "Unbanning..."
+                      : "Unban player"}
                   </button>
                 </div>
               ))}
@@ -159,7 +283,7 @@ function OwnerPanel({ account }: { account: Account }) {
             <div className="mt-5 flex items-center justify-between">
               <button
                 type="button"
-                disabled={page <= 1}
+                disabled={loading || page <= 1}
                 onClick={() => void loadPage(page - 1)}
                 className="text-xs text-muted disabled:opacity-40"
               >
@@ -170,7 +294,9 @@ function OwnerPanel({ account }: { account: Account }) {
               </span>
               <button
                 type="button"
-                disabled={data !== null && page >= data.page_count}
+                disabled={
+                  loading || (data !== null && page >= data.page_count)
+                }
                 onClick={() => void loadPage(page + 1)}
                 className="text-xs text-muted disabled:opacity-40"
               >
@@ -178,7 +304,8 @@ function OwnerPanel({ account }: { account: Account }) {
               </button>
             </div>
           </section>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );
@@ -359,56 +486,6 @@ export function AccountGate({ account }: { account: Account }) {
   }
 
   if (account.session && account.profile) {
-    if (account.ban) {
-      return (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-background p-5">
-          <div className="w-full max-w-lg border border-red-500/60 bg-red-950/40 p-6 text-center shadow-2xl sm:p-8">
-            <ShieldBan
-              aria-hidden="true"
-              className="mx-auto size-12 text-red-400"
-            />
-            <p className="mt-5 font-mono text-[10px] uppercase tracking-[0.18em] text-red-400">
-              403 · Access blocked
-            </p>
-            <h1 className="mt-4 text-3xl font-semibold text-red-300">
-              Account banned
-            </h1>
-            <p className="mt-3 text-sm leading-6 text-red-200/80">
-              Your account was blocked for exceeding the Spelling Bee WPM
-              limit.
-            </p>
-            <div className="mt-6 border border-red-500/40 bg-red-950/50 p-4 text-left">
-              <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-red-300">
-                Violation
-              </p>
-              <p className="mt-2 text-sm text-white">
-                {formatMetric(account.ban.wpm)} WPM on &quot;
-                {account.ban.word}&quot;
-              </p>
-              <p className="mt-2 text-xs text-red-200/80">
-                {account.ban.reason}
-              </p>
-            </div>
-            <a
-              href="https://discord.gg/zFkwVgCX8c"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-6 flex h-11 items-center justify-center bg-indigo-500 text-xs font-semibold text-white transition-colors hover:bg-indigo-400"
-            >
-              Join Discord to appeal
-            </a>
-            <button
-              type="button"
-              onClick={() => void account.signOut()}
-              className="mt-4 text-xs text-muted hover:text-white"
-            >
-              Log out
-            </button>
-          </div>
-        </div>
-      );
-    }
-
     return null;
   }
 
@@ -439,6 +516,99 @@ export function AccountGate({ account }: { account: Account }) {
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-background p-5">
       <AuthPanel account={account} />
     </div>
+  );
+}
+
+export function BanBlocker({ account }: { account: Account }) {
+  if (!account.session) {
+    return null;
+  }
+
+  if (account.banCheckLoading) {
+    return createPortal(
+      <div className="fixed inset-0 z-[90] flex items-center justify-center bg-background p-5">
+        <p className="font-mono text-xs uppercase tracking-[0.18em] text-muted">
+          Checking account access
+        </p>
+      </div>,
+      document.body,
+    );
+  }
+
+  if (!account.ban && !account.error) {
+    return null;
+  }
+
+  return createPortal(
+    <div className="fixed inset-0 z-[90] flex items-center justify-center overflow-y-auto bg-background p-5">
+      <div className="my-auto w-full max-w-lg border border-red-500/60 bg-red-950/40 p-6 text-center shadow-2xl sm:p-8">
+        {account.ban ? (
+          <>
+            <ShieldBan
+              aria-hidden="true"
+              className="mx-auto size-12 text-red-400"
+            />
+            <p className="mt-5 font-mono text-[10px] uppercase tracking-[0.18em] text-red-400">
+              403 · Access blocked
+            </p>
+            <h1 className="mt-4 text-3xl font-semibold text-red-300">
+              Account banned
+            </h1>
+            <p className="mt-3 text-sm leading-6 text-red-200/80">
+              This account has been permanently blocked from the website.
+            </p>
+            <div className="mt-6 border border-red-500/40 bg-red-950/50 p-4 text-left">
+              <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-red-300">
+                Ban details
+              </p>
+              <p className="mt-2 text-sm text-white">
+                {formatMetric(account.ban.wpm)} WPM on &quot;
+                {account.ban.word}&quot;
+              </p>
+              <p className="mt-2 text-xs text-red-200/80">
+                {account.ban.reason}
+              </p>
+            </div>
+            <a
+              href="https://discord.gg/zFkwVgCX8c"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-6 flex h-11 items-center justify-center bg-indigo-500 text-xs font-semibold text-white transition-colors hover:bg-indigo-400"
+            >
+              Join Discord to appeal
+            </a>
+          </>
+        ) : (
+          <>
+            <ShieldBan
+              aria-hidden="true"
+              className="mx-auto size-12 text-red-400"
+            />
+            <h1 className="mt-4 text-xl font-semibold text-red-300">
+              Unable to verify account status
+            </h1>
+            <p role="alert" className="mt-3 text-sm leading-6 text-red-200/80">
+              {account.error}
+            </p>
+            <button
+              type="button"
+              onClick={() => void account.retrySetup()}
+              className="mt-6 h-11 border border-line px-5 text-xs text-white hover:border-line-strong"
+            >
+              Retry
+            </button>
+          </>
+        )}
+        <button
+          type="button"
+          onClick={() => void account.signOut()}
+          className="mt-4 text-xs text-muted hover:text-white"
+        >
+          Log out
+        </button>
+      </div>
+    </div>,
+    document.body,
   );
 }
 

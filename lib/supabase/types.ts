@@ -65,8 +65,11 @@ export interface BannedPlayersPage {
 
 export interface LeaderboardEntry {
   username: string;
-  words_typed: number;
+  total_words: number;
+  time_ms: number;
+  average_wpm: number;
   max_wpm: number;
+  overall_score: number;
 }
 
 export interface Database {
@@ -207,8 +210,17 @@ export interface Database {
         };
         Returns: boolean;
       };
-      get_spelling_leaderboard: {
+      admin_ban_player: {
         Args: {
+          p_username: string;
+        };
+        Returns: boolean;
+      };
+      get_leaderboard: {
+        Args: {
+          p_metric: "overall";
+          p_mode: "typing" | "spelling";
+          p_period: "weekly" | "all_time";
           p_limit: number;
         };
         Returns: LeaderboardEntry[];
