@@ -1,12 +1,15 @@
 "use client";
 
+import Link from "next/link";
 import { useAccount } from "@/hooks/use-account";
-import type {
-  BannedPlayersPage,
-  LeaderboardEntry,
-} from "@/lib/supabase/types";
+import {
+  validatePassword,
+  validateUsername,
+} from "@/lib/account-validation";
+import type { BannedPlayersPage } from "@/lib/supabase/types";
 import {
   Crown,
+  Ellipsis,
   LogOut,
   ShieldBan,
   UserRound,
@@ -29,58 +32,6 @@ function formatElapsed(milliseconds: number): string {
   return `${hours}:${minutes.toString().padStart(2, "0")}:${remainingSeconds
     .toString()
     .padStart(2, "0")}`;
-}
-
-function LeaderboardPanel({ account }: { account: Account }) {
-  const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
-  const [loading, setLoading] = useState(true);
-  const getLeaderboard = account.getLeaderboard;
-
-  useEffect(() => {
-    let active = true;
-
-    void getLeaderboard(10).then((data) => {
-      if (active) {
-        setEntries(data);
-        setLoading(false);
-      }
-    }).catch(() => {
-      if (active) {
-        setLoading(false);
-      }
-    });
-
-    return () => {
-      active = false;
-    };
-  }, [getLeaderboard]);
-
-  return (
-    <div className="mt-5 border-t border-line pt-5">
-      <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted">
-        Global Spelling Bee leaderboard
-      </p>
-      <div className="mt-3 space-y-px bg-line">
-        {loading && (
-          <p className="bg-surface p-3 text-xs text-muted">Loading...</p>
-        )}
-        {!loading &&
-          entries.map((entry, index) => (
-            <div
-              key={entry.username}
-              className="flex items-center justify-between bg-surface px-3 py-2"
-            >
-              <span className="text-xs text-white">
-                {index + 1}. {entry.username}
-              </span>
-              <span className="font-mono text-xs text-accent">
-                {entry.words_typed} words
-              </span>
-            </div>
-          ))}
-      </div>
-    </div>
-  );
 }
 
 function OwnerPanel({ account }: { account: Account }) {
@@ -176,9 +127,12 @@ function OwnerPanel({ account }: { account: Account }) {
             <div className="mt-4 grid gap-px bg-line sm:grid-cols-2">
               {data?.items.map((item) => (
                 <div key={item.username} className="bg-surface p-4">
-                  <p className="text-sm font-semibold text-white">
+                  <Link
+                    href={`/profile/${encodeURIComponent(item.username)}`}
+                    className="text-sm font-semibold text-white hover:text-accent hover:underline"
+                  >
                     {item.username}
-                  </p>
+                  </Link>
                   <p className="mt-2 text-xs text-muted">
                     {formatMetric(item.wpm)} WPM · {item.word}
                   </p>
@@ -232,30 +186,6 @@ function OwnerPanel({ account }: { account: Account }) {
 
 function formatMetric(value: number): string {
   return Number.isFinite(value) ? value.toFixed(1) : "0.0";
-}
-
-function validateUsername(username: string): string | null {
-  if (!/^[A-Za-z0-9]{3,16}$/.test(username)) {
-    return "Username must be 3–16 English letters or numbers.";
-  }
-  return null;
-}
-
-function validatePassword(password: string): string | null {
-  if (
-    password.length < 3 ||
-    password.length > 24 ||
-    !/^[A-Za-z0-9]+$/.test(password)
-  ) {
-    return "Password must be 3–24 English letters or numbers.";
-  }
-  if (!/[A-Z]/.test(password)) {
-    return "Password must contain at least one capital letter.";
-  }
-  if (!/[0-9]/.test(password)) {
-    return "Password must contain at least one number.";
-  }
-  return null;
 }
 
 function AuthPanel({ account }: { account: Account }) {
@@ -526,30 +456,43 @@ export function AccountButton({ account }: { account: Account }) {
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen((value) => !value)}
-        aria-expanded={open}
-        className="fixed right-5 top-5 z-40 flex h-11 items-center gap-3 border border-line bg-surface px-4 text-xs text-white"
-      >
-        <UserRound aria-hidden="true" className="size-4 text-accent" />
-        {account.profile.username}
-      </button>
+      <div className="flex items-center gap-1">
+        <Link
+          href={`/profile/${encodeURIComponent(account.profile.username)}`}
+          aria-label={`View ${account.profile.username}'s profile`}
+          className="flex h-11 items-center gap-3 border border-line bg-surface px-4 text-xs text-white hover:border-line-strong"
+        >
+          <UserRound aria-hidden="true" className="size-4 text-accent" />
+          <span className="hidden sm:inline">{account.profile.username}</span>
+        </Link>
+        <button
+          type="button"
+          onClick={() => setOpen((value) => !value)}
+          aria-label="Open account menu"
+          aria-expanded={open}
+          className="flex size-11 items-center justify-center border border-line bg-surface text-muted hover:text-white"
+        >
+          <Ellipsis aria-hidden="true" className="size-4" />
+        </button>
+      </div>
 
       {open && (
         <section
           role="dialog"
           aria-label="Account statistics"
-          className="fixed right-5 top-20 z-40 w-[calc(100vw-40px)] max-w-md border border-line bg-surface p-5 shadow-2xl"
+          className="absolute right-0 top-14 z-40 w-[calc(100vw-40px)] max-w-md border border-line bg-surface p-5 shadow-2xl"
         >
           <div className="flex items-center justify-between">
             <div>
               <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted">
                 account
               </p>
-              <p className="mt-2 text-lg font-semibold text-white">
+              <Link
+                href={`/profile/${encodeURIComponent(account.profile.username)}`}
+                className="mt-2 block text-lg font-semibold text-white hover:text-accent hover:underline"
+              >
                 {account.profile.username}
-              </p>
+              </Link>
             </div>
             <button
               type="button"
@@ -650,7 +593,12 @@ export function AccountButton({ account }: { account: Account }) {
             </div>
           )}
 
-          <LeaderboardPanel account={account} />
+          <Link
+            href="/leaderboard"
+            className="mt-5 block border-t border-line pt-4 text-xs text-accent hover:text-white"
+          >
+            View global leaderboard
+          </Link>
           <OwnerPanel account={account} />
         </section>
       )}

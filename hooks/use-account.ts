@@ -3,6 +3,7 @@
 import { supabase } from "@/lib/supabase/client";
 import type {
   ActiveBan,
+  BadgeCode,
   BannedPlayersPage,
   LeaderboardEntry,
   Profile,
@@ -259,6 +260,59 @@ export function useAccount() {
     await refreshAccount(session);
   }, [refreshAccount, session]);
 
+  const updateUsername = useCallback(
+    async (username: string) => {
+      if (!session?.user.id) {
+        throw new Error("Authentication required");
+      }
+
+      const { data, error: updateError } =
+        await supabase.schema("public").rpc(
+          "update_own_username",
+          { p_username: username },
+        );
+
+      if (updateError) {
+        throw updateError;
+      }
+
+      await refreshProfile(session.user.id);
+      return data;
+    },
+    [refreshProfile, session],
+  );
+
+  const requestPasswordReset = useCallback(async () => {
+    const email = session?.user.email;
+    if (!email) {
+      throw new Error("Your account does not have a verified email address.");
+    }
+
+    const { error: resetError } =
+      await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/auth/reset-password`,
+      });
+
+    if (resetError) {
+      throw resetError;
+    }
+  }, [session]);
+
+  const equipBadge = useCallback(async (badgeCode: BadgeCode | null) => {
+    const { data, error: equipError } =
+      await supabase.schema("public").rpc(
+        "equip_player_badge",
+        { p_badge_code: badgeCode },
+      );
+
+    if (equipError) {
+      throw equipError;
+    }
+    if (!data) {
+      throw new Error("Could not equip this badge.");
+    }
+  }, []);
+
   const saveTypingResult = useCallback(
     async (input: TypingResultInput) => {
       if (!session?.user.id) {
@@ -379,6 +433,9 @@ export function useAccount() {
     signIn,
     signOut,
     retrySetup,
+    updateUsername,
+    requestPasswordReset,
+    equipBadge,
     saveTypingResult,
     saveSpellingWord,
     getBannedPlayers,

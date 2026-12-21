@@ -1,7 +1,7 @@
 "use client";
 
 import { supabase } from "@/lib/supabase/client";
-import type { ChatMessage } from "@/lib/supabase/types";
+import type { BadgeCode, ChatMessage } from "@/lib/supabase/types";
 import {
   useCallback,
   useEffect,
@@ -32,6 +32,72 @@ function mergeMessages(
       left.created_at.localeCompare(right.created_at),
     )
     .slice(-200);
+}
+
+interface PlayerDisplay {
+  username: string;
+  badgeCode: BadgeCode | null;
+}
+
+async function loadPlayerDisplay(
+  userIds: readonly string[],
+): Promise<Map<string, PlayerDisplay>> {
+  const uniqueIds = [...new Set(userIds)];
+  if (uniqueIds.length === 0) {
+    return new Map();
+  }
+
+  const [profilesResult, badgesResult] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("id, username")
+      .in("id", uniqueIds),
+    supabase
+      .from("player_badges")
+      .select("user_id, badge_code")
+      .eq("is_equipped", true)
+      .in("user_id", uniqueIds),
+  ]);
+
+  if (profilesResult.error) {
+    throw profilesResult.error;
+  }
+  if (badgesResult.error) {
+    throw badgesResult.error;
+  }
+
+  const badgesByUserId = new Map(
+    badgesResult.data.map(({ user_id, badge_code }) => [
+      user_id,
+      badge_code,
+    ]),
+  );
+
+  return new Map(
+    profilesResult.data.map(({ id, username }) => [
+      id,
+      { username, badgeCode: badgesByUserId.get(id) ?? null },
+    ]),
+  );
+}
+
+function messageFromError(error: unknown): string {
+  return error instanceof Error
+    ? error.message
+    : "Unable to load player badges.";
+}
+
+function getUserIdFromRow(row: unknown): string | null {
+  if (
+    typeof row === "object" &&
+    row !== null &&
+    "user_id" in row &&
+    typeof row.user_id === "string"
+  ) {
+    return row.user_id;
+  }
+
+  return null;
 }
 
 export function useChat(isAuthenticated: boolean) {
@@ -73,10 +139,44 @@ export function useChat(isAuthenticated: boolean) {
       if (loadError) {
         setError(loadError.message);
       } else {
-        setMessages((current) =>
-          mergeMessages(current, [...(data ?? [])].reverse()),
-        );
-        setError(null);
+        const orderedMessages = [...(data ?? [])].reverse();
+        try {
+          const playerDisplay = await loadPlayerDisplay(
+            orderedMessages.flatMap((message) =>
+              message.user_id ? [message.user_id] : [],
+            ),
+          );
+          if (!active) {
+            return;
+          }
+
+          setMessages((current) =>
+            mergeMessages(
+              current,
+              orderedMessages.map((message) => {
+                const player = message.user_id
+                  ? playerDisplay.get(message.user_id)
+                  : undefined;
+
+                return {
+                  ...message,
+                  username: player?.username ?? message.username,
+                  equipped_badge: player?.badgeCode ?? null,
+                };
+              }),
+            ),
+          );
+          setError(null);
+        } catch (caughtError: unknown) {
+          if (!active) {
+            return;
+          }
+
+          setMessages((current) =>
+            mergeMessages(current, orderedMessages),
+          );
+          setError(messageFromError(caughtError));
+        }
       }
 
       setLoading(false);
@@ -100,6 +200,33 @@ export function useChat(isAuthenticated: boolean) {
 
           const message = payload.new as ChatMessage;
           setMessages((current) => mergeMessages(current, [message]));
+          const userId = message.user_id;
+          if (userId) {
+            void loadPlayerDisplay([userId])
+              .then((playerDisplay) => {
+                if (!active) {
+                  return;
+                }
+
+                const player = playerDisplay.get(userId);
+                setMessages((current) =>
+                  current.map((item) =>
+                    item.id === message.id
+                      ? {
+                          ...item,
+                          username: player?.username ?? item.username,
+                          equipped_badge: player?.badgeCode ?? null,
+                        }
+                      : item,
+                  ),
+                );
+              })
+              .catch((caughtError: unknown) => {
+                if (active) {
+                  setError(messageFromError(caughtError));
+                }
+              });
+          }
           setRealtimeMessageIds((current) => {
             const next = new Set(current);
             next.add(message.id);
@@ -111,6 +238,50 @@ export function useChat(isAuthenticated: boolean) {
             }
             return next;
           });
+        },
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "player_badges",
+        },
+        (payload) => {
+          const userId = getUserIdFromRow(
+            Object.keys(payload.new).length > 0
+              ? payload.new
+              : payload.old,
+          );
+
+          if (!active || !userId) {
+            return;
+          }
+
+          void loadPlayerDisplay([userId])
+            .then((playerDisplay) => {
+              if (!active) {
+                return;
+              }
+
+              const player = playerDisplay.get(userId);
+              setMessages((current) =>
+                current.map((message) =>
+                  message.user_id === userId
+                    ? {
+                        ...message,
+                        username: player?.username ?? message.username,
+                        equipped_badge: player?.badgeCode ?? null,
+                      }
+                    : message,
+                ),
+              );
+            })
+            .catch((caughtError: unknown) => {
+              if (active) {
+                setError(messageFromError(caughtError));
+              }
+            });
         },
       )
       .subscribe();

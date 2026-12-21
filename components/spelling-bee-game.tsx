@@ -21,7 +21,6 @@ import {
 interface SpellingBeeGameProps {
   difficulty: SpellingDifficulty;
   preferences: TypingPreferences;
-  settingsOpen: boolean;
   onSpellingWordComplete: (
     input: SpellingWordInput,
   ) => Promise<SpellingWordResult>;
@@ -38,7 +37,6 @@ function formatElapsed(milliseconds: number): string {
 export function SpellingBeeGame({
   difficulty,
   preferences,
-  settingsOpen,
   onSpellingWordComplete,
 }: SpellingBeeGameProps) {
   const {
@@ -61,12 +59,6 @@ export function SpellingBeeGame({
   useEffect(() => {
     inputRef.current?.focus({ preventScroll: true });
   }, []);
-
-  useEffect(() => {
-    if (!settingsOpen) {
-      inputRef.current?.focus({ preventScroll: true });
-    }
-  }, [settingsOpen]);
 
   useEffect(() => {
     if (state.status !== "success") {

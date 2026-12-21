@@ -1,15 +1,16 @@
-export interface Profile {
+export type Profile = {
   id: string;
   username: string;
   created_at: string;
   updated_at: string;
   is_owner: boolean;
-}
+  username_changed_at?: string | null;
+};
 
-export interface UserStats {
+export type UserStats = {
   user_id: string;
   typing_tests_completed: number;
-  typing_words_typed: number;
+  typing_words_typed: number | null;
   typing_time_ms: number;
   typing_max_wpm: number;
   typing_average_wpm: number;
@@ -20,16 +21,26 @@ export interface UserStats {
   spelling_average_wpm: number;
   spelling_total_wpm: number;
   updated_at: string;
-}
+};
 
-export interface ChatMessage {
+export type BadgeCode = "og";
+
+export type PlayerBadge = {
+  user_id: string;
+  badge_code: BadgeCode;
+  awarded_at: string;
+  is_equipped: boolean;
+};
+
+export type ChatMessage = {
   id: string;
   user_id: string | null;
   username: string;
   kind: "global" | "wpm";
   body: string;
   created_at: string;
-}
+  equipped_badge?: BadgeCode | null;
+};
 
 export interface ActiveBan {
   username: string;
@@ -69,6 +80,7 @@ export interface Database {
           created_at?: string;
           updated_at?: string;
           is_owner?: boolean;
+          username_changed_at?: string | null;
         };
         Update: {
           username?: string;
@@ -82,7 +94,7 @@ export interface Database {
         Insert: {
           user_id: string;
           typing_tests_completed?: number;
-          typing_words_typed?: number;
+          typing_words_typed?: number | null;
           typing_time_ms?: number;
           typing_max_wpm?: number;
           typing_average_wpm?: number;
@@ -96,6 +108,27 @@ export interface Database {
         };
         Update: Partial<UserStats>;
         Relationships: [];
+      };
+      player_badges: {
+        Row: PlayerBadge;
+        Insert: {
+          user_id: string;
+          badge_code: BadgeCode;
+          awarded_at?: string;
+          is_equipped?: boolean;
+        };
+        Update: {
+          is_equipped?: boolean;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "player_badges_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       chat_messages: {
         Row: ChatMessage;
@@ -179,6 +212,18 @@ export interface Database {
           p_limit: number;
         };
         Returns: LeaderboardEntry[];
+      };
+      update_own_username: {
+        Args: {
+          p_username: string;
+        };
+        Returns: string | null;
+      };
+      equip_player_badge: {
+        Args: {
+          p_badge_code: BadgeCode | null;
+        };
+        Returns: boolean;
       };
     };
     Enums: Record<string, never>;

@@ -8,11 +8,6 @@ alter table public.typing_results
   add column if not exists words_typed integer not null default 0
   check (words_typed >= 0);
 
-update public.typing_results
-set words_typed = amount
-where test_mode = 'words'
-  and words_typed = 0;
-
 update public.spelling_results
 set wpm = char_length(word) * 12000.0 / elapsed_ms
 where word is not null

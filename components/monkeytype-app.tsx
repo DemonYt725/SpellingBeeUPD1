@@ -2,8 +2,7 @@
 
 import { MonkeytypeGame } from "@/components/monkeytype-game";
 import { SpellingBeeGame } from "@/components/spelling-bee-game";
-import { TypingSettings } from "@/components/typing-settings";
-import { AccountButton, AccountGate } from "@/components/account-ui";
+import { AccountGate } from "@/components/account-ui";
 import { PlayerChat } from "@/components/player-chat";
 import { useAccount } from "@/hooks/use-account";
 import { useOnlinePlayers } from "@/hooks/use-online-players";
@@ -14,7 +13,7 @@ import {
   unlockSoundEffects,
 } from "@/lib/sound-effects";
 import type { SpellingDifficulty } from "@/lib/spelling-bee/words";
-import { BookOpen, Clock3, Hash, Settings, Type } from "lucide-react";
+import { BookOpen, Clock3, Hash, Type } from "lucide-react";
 import { useEffect, useState } from "react";
 
 const amounts: Record<TestMode, readonly number[]> = {
@@ -40,7 +39,6 @@ export function MonkeytypeApp() {
   const [appMode, setAppMode] = useState<AppMode>("typing");
   const [typingResultsVisible, setTypingResultsVisible] =
     useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const { preferences, updatePreference } = useTypingPreferences();
   const account = useAccount();
   const chatVisible = Boolean(account.session && account.profile);
@@ -111,7 +109,6 @@ export function MonkeytypeApp() {
   return (
     <>
       <AccountGate account={account} />
-      <AccountButton account={account} />
       <PlayerChat
         isAuthenticated={chatVisible}
         currentUserId={account.session?.user.id ?? null}
@@ -275,7 +272,6 @@ export function MonkeytypeApp() {
             key={`${testMode}:${amount}:${preferences.stopOnError}:${preferences.deleteOnError}`}
             config={config}
             preferences={preferences}
-            settingsOpen={settingsOpen}
             chatVisible={chatVisible}
             onCompletionChange={setTypingResultsVisible}
             onTypingComplete={account.saveTypingResult}
@@ -285,27 +281,11 @@ export function MonkeytypeApp() {
             key={preferences.spellingDifficulty}
             difficulty={preferences.spellingDifficulty}
             preferences={preferences}
-            settingsOpen={settingsOpen}
             onSpellingWordComplete={account.saveSpellingWord}
           />
         )}
       </div>
 
-      <button
-        type="button"
-        onClick={() => setSettingsOpen(true)}
-        aria-label="Open typing settings"
-        className="fixed left-5 top-5 z-40 flex size-11 items-center justify-center border border-line bg-surface text-muted transition-colors hover:border-line-strong hover:text-white"
-      >
-        <Settings aria-hidden="true" className="size-4" />
-      </button>
-
-      <TypingSettings
-        isOpen={settingsOpen}
-        preferences={preferences}
-        onPreferenceChange={updatePreference}
-        onClose={() => setSettingsOpen(false)}
-      />
       </main>
     </>
   );

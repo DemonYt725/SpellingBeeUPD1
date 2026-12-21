@@ -3,7 +3,10 @@
 import { MonkeytypeResults } from "@/components/monkeytype-results";
 import { useMonkeytype } from "@/hooks/use-monkeytype";
 import type { TypingResultInput } from "@/hooks/use-account";
-import type { GameConfig } from "@/lib/monkeytype/game";
+import {
+  countCorrectlyTypedWords,
+  type GameConfig,
+} from "@/lib/monkeytype/game";
 import type { TypingPreferences } from "@/lib/typing-preferences";
 import { RotateCcw } from "lucide-react";
 import {
@@ -17,7 +20,6 @@ import {
 interface MonkeytypeGameProps {
   config: GameConfig;
   preferences: TypingPreferences;
-  settingsOpen: boolean;
   chatVisible: boolean;
   onCompletionChange: (completed: boolean) => void;
   onTypingComplete: (input: TypingResultInput) => Promise<void>;
@@ -34,7 +36,6 @@ function formatCountdown(milliseconds: number): string {
 export function MonkeytypeGame({
   config,
   preferences,
-  settingsOpen,
   chatVisible,
   onCompletionChange,
   onTypingComplete,
@@ -62,12 +63,6 @@ export function MonkeytypeGame({
   }, []);
 
   useEffect(() => {
-    if (!settingsOpen) {
-      inputRef.current?.focus({ preventScroll: true });
-    }
-  }, [settingsOpen]);
-
-  useEffect(() => {
     onCompletionChange(state.status === "completed");
   }, [onCompletionChange, state.status]);
 
@@ -85,7 +80,7 @@ export function MonkeytypeGame({
     void onTypingComplete({
       testMode: state.testMode,
       amount: state.amount,
-      wordsTyped: state.completedWords,
+      wordsTyped: countCorrectlyTypedWords(state),
       wpm: stats.wpm,
       rawWpm: stats.rawWpm,
       accuracy: stats.accuracy,
@@ -106,6 +101,7 @@ export function MonkeytypeGame({
     state.amount,
     state.completedWords,
     state.status,
+    state,
     state.testMode,
     stats,
   ]);

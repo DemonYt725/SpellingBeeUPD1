@@ -1,9 +1,10 @@
 "use client";
 
 import { useChat } from "@/hooks/use-chat";
-import { PlayerStatsDialog } from "@/components/player-stats-dialog";
+import Link from "next/link";
+import { PlayerBadgeLabel } from "@/components/player-badge-label";
 import { playNotificationSound } from "@/lib/sound-effects";
-import type { ChatMessage } from "@/lib/supabase/types";
+import type { BadgeCode, ChatMessage } from "@/lib/supabase/types";
 import { EyeOff, History, MessageCircle } from "lucide-react";
 import {
   useEffect,
@@ -27,6 +28,7 @@ interface GroupedGlobalMessage {
   kind: "global";
   body: string;
   created_at: string;
+  equipped_badge?: BadgeCode | null;
   count: number;
 }
 
@@ -101,10 +103,6 @@ export function PlayerChat({
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [chatHeight, setChatHeight] = useState(288);
-  const [selectedPlayer, setSelectedPlayer] = useState<{
-    userId: string;
-    username: string;
-  } | null>(null);
   const {
     messages,
     realtimeMessageIds,
@@ -340,27 +338,17 @@ export function PlayerChat({
               </div>
             ))
             : groupedGlobalMessages.map((message) => {
-                const playerId = message.user_id;
                 return (
                   <div key={message.id} className="mb-3">
-                    {playerId !== null && playerId !== currentUserId ? (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setSelectedPlayer({
-                            userId: playerId,
-                            username: message.username,
-                          })
-                        }
-                        className="text-xs font-medium text-orange-300 transition-colors hover:text-orange-200 hover:underline"
-                      >
-                        {message.username}
-                      </button>
-                    ) : (
-                      <span className="text-xs font-medium text-orange-300">
-                        {message.username}
-                      </span>
-                    )}
+                    <Link
+                      href={`/profile/${encodeURIComponent(message.username)}`}
+                      className="text-xs font-medium text-orange-300 transition-colors hover:text-orange-200 hover:underline"
+                    >
+                      {message.username}
+                    </Link>
+                    <PlayerBadgeLabel
+                      badgeCode={message.equipped_badge}
+                    />
                     <p className="mt-1 break-words text-xs leading-5 text-foreground">
                       {message.body}
                       {message.count > 1 && (
@@ -431,13 +419,6 @@ export function PlayerChat({
       </button>
 
       </aside>
-      {selectedPlayer && (
-        <PlayerStatsDialog
-          userId={selectedPlayer.userId}
-          username={selectedPlayer.username}
-          onClose={() => setSelectedPlayer(null)}
-        />
-      )}
     </>
   );
 }

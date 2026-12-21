@@ -204,6 +204,17 @@ function finishState(state: GameState, now: number): GameState {
   };
 }
 
+export function countCorrectlyTypedWords(state: GameState): number {
+  return state.targetWords.reduce((count, targetWord, index) => {
+    const typedWord =
+      index === state.wordIndex
+        ? state.currentInput
+        : state.typedWords[index] ?? "";
+
+    return typedWord === targetWord ? count + 1 : count;
+  }, 0);
+}
+
 function rewindToPreviousWord(state: GameState): GameState {
   if (state.wordIndex === 0) {
     return state;
