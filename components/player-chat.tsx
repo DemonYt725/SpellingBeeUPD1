@@ -25,11 +25,12 @@ interface GroupedGlobalMessage {
   id: string;
   user_id: string | null;
   username: string;
-  kind: "global";
-  body: string;
-  created_at: string;
   equipped_badge?: BadgeCode | null;
-  count: number;
+  messages: Array<{
+    id: string;
+    body: string;
+    created_at: string;
+  }>;
 }
 
 function formatMuteTime(value: string | null): string {
@@ -46,11 +47,22 @@ function formatMuteTime(value: string | null): string {
       });
 }
 
+function formatMessageTime(value: string): string | null {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? null
+    : date.toLocaleTimeString([], {
+        hour: "numeric",
+        minute: "2-digit",
+      });
+}
+
 function WpmMessage({ message }: { message: ChatMessage }) {
   const prefix = "[SERVER]";
   const body = message.body.startsWith(prefix)
     ? message.body.slice(prefix.length)
     : message.body;
+  const sentTime = formatMessageTime(message.created_at);
 
   return (
     <p className="text-xs leading-5 text-orange-300">
@@ -58,6 +70,14 @@ function WpmMessage({ message }: { message: ChatMessage }) {
         <span className="text-red-400">{prefix}</span>
       )}
       {body}
+      {sentTime && (
+        <time
+          dateTime={message.created_at}
+          className="ml-1 text-[10px] text-muted"
+        >
+          {sentTime}
+        </time>
+      )}
     </p>
   );
 }
@@ -73,19 +93,34 @@ export function groupConsecutiveGlobalMessages(
     }
 
     const previous = grouped[grouped.length - 1];
-    if (
-      previous &&
-      previous.user_id === message.user_id &&
-      previous.body === message.body
-    ) {
-      previous.count += 1;
+    const samePlayer =
+      previous !== undefined &&
+      (previous.user_id === null && message.user_id === null
+        ? previous.username === message.username
+        : previous.user_id !== null &&
+          previous.user_id === message.user_id);
+
+    if (previous && samePlayer) {
+      previous.messages.push({
+        id: message.id,
+        body: message.body,
+        created_at: message.created_at,
+      });
       continue;
     }
 
     grouped.push({
-      ...message,
-      kind: "global",
-      count: 1,
+      id: message.id,
+      user_id: message.user_id,
+      username: message.username,
+      equipped_badge: message.equipped_badge,
+      messages: [
+        {
+          id: message.id,
+          body: message.body,
+          created_at: message.created_at,
+        },
+      ],
     });
   }
 
@@ -338,25 +373,42 @@ export function PlayerChat({
               </div>
             ))
             : groupedGlobalMessages.map((message) => {
+                const firstMessage = message.messages[0];
+                const sentTime = firstMessage
+                  ? formatMessageTime(firstMessage.created_at)
+                  : null;
+
                 return (
-                  <div key={message.id} className="mb-3">
-                    <Link
-                      href={`/profile/${encodeURIComponent(message.username)}`}
-                      className="text-xs font-medium text-orange-300 transition-colors hover:text-orange-200 hover:underline"
-                    >
-                      {message.username}
-                    </Link>
-                    <PlayerBadgeLabel
-                      badgeCode={message.equipped_badge}
-                    />
-                    <p className="mt-1 break-words text-xs leading-5 text-foreground">
-                      {message.body}
-                      {message.count > 1 && (
-                        <span className="ml-2 inline-flex whitespace-nowrap rounded-sm bg-surface-raised px-1.5 py-0.5 align-middle font-mono text-[10px] text-accent">
-                          ×{message.count}
-                        </span>
+                  <div key={message.id} className="mb-2">
+                    <div className="flex flex-wrap items-center gap-x-2">
+                      <Link
+                        href={`/profile/${encodeURIComponent(message.username)}`}
+                        className="text-xs font-medium text-orange-300 transition-colors hover:text-orange-200 hover:underline"
+                      >
+                        {message.username}
+                      </Link>
+                      <PlayerBadgeLabel
+                        badgeCode={message.equipped_badge}
+                      />
+                      {sentTime && firstMessage && (
+                        <time
+                          dateTime={firstMessage.created_at}
+                          className="text-[10px] text-muted"
+                        >
+                          {sentTime}
+                        </time>
                       )}
-                    </p>
+                    </div>
+                    <div className="mt-0.5">
+                      {message.messages.map((item) => (
+                        <p
+                          key={item.id}
+                          className="break-words text-xs leading-5 text-foreground"
+                        >
+                          {item.body}
+                        </p>
+                      ))}
+                    </div>
                   </div>
                 );
               })}

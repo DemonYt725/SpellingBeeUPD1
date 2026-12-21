@@ -95,14 +95,22 @@ async function ProfileContent({
   }
 
   const profile: Profile = profileData;
-  const { data: statsData, error: statsError } = await supabase
-    .from("user_stats")
-    .select("*")
-    .eq("user_id", profile.id)
-    .maybeSingle();
+  const [statsResult, worldRecordsResult] = await Promise.all([
+    supabase
+      .from("user_stats")
+      .select("*")
+      .eq("user_id", profile.id)
+      .maybeSingle(),
+    supabase.schema("public").rpc("get_spelling_wr_count", {
+      p_user_id: profile.id,
+    }),
+  ]);
 
-  if (statsError) {
-    throw statsError;
+  if (statsResult.error) {
+    throw statsResult.error;
+  }
+  if (worldRecordsResult.error) {
+    throw worldRecordsResult.error;
   }
 
   const { data: usernameChangeData, error: usernameChangeError } =
@@ -144,7 +152,7 @@ async function ProfileContent({
     }
   }
 
-  const stats: UserStats | null = statsData;
+  const stats: UserStats | null = statsResult.data;
 
   return (
     <main className="mx-auto w-full max-w-4xl px-5 py-12 sm:px-8 sm:py-16">
@@ -189,6 +197,10 @@ async function ProfileContent({
               ["personal best", `${formatMetric(stats.spelling_max_wpm)} WPM`],
               ["average speed", `${formatMetric(stats.spelling_average_wpm)} WPM`],
               ["time typing", formatElapsed(stats.spelling_time_ms)],
+              [
+                "WRs claimed",
+                (worldRecordsResult.data ?? 0).toLocaleString(),
+              ],
             ]}
           />
         </div>

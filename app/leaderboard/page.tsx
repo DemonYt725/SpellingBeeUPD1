@@ -2,7 +2,10 @@
 
 import { AccountGate } from "@/components/account-ui";
 import { useAccount } from "@/hooks/use-account";
-import type { LeaderboardEntry } from "@/lib/supabase/types";
+import type {
+  LeaderboardEntry,
+  WorldRecordLeaderboardEntry,
+} from "@/lib/supabase/types";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -48,10 +51,20 @@ function errorMessage(error: unknown): string {
 
 export default function LeaderboardPage() {
   const account = useAccount();
-  const { getLeaderboard, loading: accountLoading, session } = account;
+  const {
+    getLeaderboard,
+    getWorldRecordLeaderboard,
+    loading: accountLoading,
+    session,
+  } = account;
   const [response, setResponse] = useState<{
     queryKey: string;
     entries: LeaderboardEntry[];
+    error: string | null;
+  } | null>(null);
+  const [worldRecordResponse, setWorldRecordResponse] = useState<{
+    userId: string;
+    entries: WorldRecordLeaderboardEntry[];
     error: string | null;
   } | null>(null);
   const [mode, setMode] = useState<LeaderboardMode>("spelling");
@@ -60,6 +73,7 @@ export default function LeaderboardPage() {
   const queryKey = session
     ? `${session.user.id}:${mode}:${period}`
     : null;
+  const worldRecordUserId = session?.user.id ?? null;
 
   useEffect(() => {
     if (accountLoading || !session || !queryKey) {
@@ -89,10 +103,54 @@ export default function LeaderboardPage() {
     };
   }, [accountLoading, getLeaderboard, mode, period, queryKey, session]);
 
+  useEffect(() => {
+    if (accountLoading || !session) {
+      return;
+    }
+
+    let active = true;
+
+    void getWorldRecordLeaderboard(100)
+      .then((data) => {
+        if (active) {
+          setWorldRecordResponse({
+            userId: session.user.id,
+            entries: data,
+            error: null,
+          });
+        }
+      })
+      .catch((caughtError: unknown) => {
+        if (active) {
+          setWorldRecordResponse({
+            userId: session.user.id,
+            entries: [],
+            error: errorMessage(caughtError),
+          });
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [accountLoading, getWorldRecordLeaderboard, session]);
+
   const entries = response?.queryKey === queryKey ? response.entries : [];
   const error = response?.queryKey === queryKey ? response.error : null;
   const loading =
     accountLoading || (queryKey !== null && response?.queryKey !== queryKey);
+  const worldRecordEntries =
+    worldRecordResponse?.userId === worldRecordUserId
+      ? worldRecordResponse.entries
+      : [];
+  const worldRecordError =
+    worldRecordResponse?.userId === worldRecordUserId
+      ? worldRecordResponse.error
+      : null;
+  const worldRecordLoading =
+    accountLoading ||
+    (worldRecordUserId !== null &&
+      worldRecordResponse?.userId !== worldRecordUserId);
   const selectedMode = modeOptions.find((option) => option.value === mode)!;
   const selectedPeriod = periodOptions.find(
     (option) => option.value === period,
@@ -304,6 +362,73 @@ export default function LeaderboardPage() {
                 ))}
             </div>
           </div>
+        </section>
+
+        <section
+          aria-label="World records leaderboard"
+          className="mt-10 overflow-hidden border border-line"
+        >
+          <div className="border-b border-line bg-surface-raised px-4 py-4 sm:px-6">
+            <h2 className="text-sm font-semibold text-white">
+              World records claimed
+            </h2>
+            <p className="mt-1 text-xs text-muted">
+              Ranked by the number of word records each player currently
+              holds. This count can decrease when a record is beaten.
+            </p>
+          </div>
+          <div className="grid grid-cols-[4rem_minmax(10rem,1fr)_8rem] gap-4 border-b border-line bg-surface-raised px-4 py-3 font-mono text-[10px] uppercase tracking-[0.12em] text-muted sm:px-6">
+            <span>Rank</span>
+            <span>Player</span>
+            <span>WRs held</span>
+          </div>
+          {worldRecordLoading && (
+            <p className="bg-surface px-4 py-6 text-xs text-muted sm:px-6">
+              Loading world records...
+            </p>
+          )}
+          {worldRecordError && (
+            <p
+              role="alert"
+              className="bg-surface px-4 py-6 text-xs text-red-400 sm:px-6"
+            >
+              {worldRecordError}
+            </p>
+          )}
+          {!worldRecordLoading &&
+            !worldRecordError &&
+            worldRecordEntries.length === 0 && (
+              <p className="bg-surface px-4 py-6 text-xs text-muted sm:px-6">
+                No world records have been claimed yet.
+              </p>
+            )}
+          {!worldRecordLoading &&
+            !worldRecordError &&
+            worldRecordEntries.map((entry, index) => (
+              <div
+                key={entry.username}
+                className={`grid grid-cols-[4rem_minmax(10rem,1fr)_8rem] items-center gap-4 border-b border-line px-4 py-4 last:border-b-0 sm:px-6 ${
+                  index === 0 ? "bg-accent/5" : "bg-surface"
+                }`}
+              >
+                <span
+                  className={`font-mono text-xs ${
+                    index === 0 ? "text-accent" : "text-muted"
+                  }`}
+                >
+                  {index + 1}
+                </span>
+                <Link
+                  href={`/profile/${encodeURIComponent(entry.username)}`}
+                  className="min-w-0 truncate text-sm font-medium text-white hover:text-accent hover:underline"
+                >
+                  {entry.username}
+                </Link>
+                <span className="font-mono text-xs text-accent">
+                  {entry.wrs_claimed.toLocaleString()}
+                </span>
+              </div>
+            ))}
         </section>
       </main>
     </>

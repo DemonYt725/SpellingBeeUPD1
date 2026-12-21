@@ -8,6 +8,7 @@ import type {
   LeaderboardEntry,
   Profile,
   UserStats,
+  WorldRecordLeaderboardEntry,
 } from "@/lib/supabase/types";
 import type { Session } from "@supabase/supabase-js";
 import {
@@ -42,6 +43,7 @@ export interface SpellingWordResult {
   wpm: number;
   word: string;
   reason: string | null;
+  world_record_claimed: boolean;
 }
 
 function formatSupabaseError(error: unknown): string {
@@ -419,6 +421,23 @@ export function useAccount() {
     [],
   );
 
+  const getWorldRecordLeaderboard = useCallback(
+    async (limit: number): Promise<WorldRecordLeaderboardEntry[]> => {
+      const { data, error: rpcError } =
+        await supabase.schema("public").rpc(
+          "get_world_record_leaderboard",
+          { p_limit: limit },
+        );
+
+      if (rpcError) {
+        throw rpcError;
+      }
+
+      return data as WorldRecordLeaderboardEntry[];
+    },
+    [],
+  );
+
   const saveSpellingWord = useCallback(
     async (input: SpellingWordInput) => {
       if (!session?.user.id) {
@@ -472,5 +491,6 @@ export function useAccount() {
     banPlayer,
     unbanPlayer,
     getLeaderboard,
+    getWorldRecordLeaderboard,
   };
 }

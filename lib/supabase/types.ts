@@ -72,6 +72,18 @@ export interface LeaderboardEntry {
   overall_score: number;
 }
 
+export interface SpellingDictionaryEntry {
+  word: string;
+  world_record_wpm: number;
+  world_record_username: string;
+  personal_best_wpm: number;
+}
+
+export interface WorldRecordLeaderboardEntry {
+  username: string;
+  wrs_claimed: number;
+}
+
 export interface Database {
   public: {
     Tables: {
@@ -181,6 +193,7 @@ export interface Database {
           wpm: number;
           word: string;
           reason: string | null;
+          world_record_claimed: boolean;
         };
       };
       send_global_chat_message: {
@@ -224,6 +237,31 @@ export interface Database {
           p_limit: number;
         };
         Returns: LeaderboardEntry[];
+      };
+      get_spelling_dictionary: {
+        Args: {
+          p_difficulty:
+            | "beginner"
+            | "novice"
+            | "moderate"
+            | "advanced"
+            | "expert"
+            | "genius"
+            | "master";
+        };
+        Returns: SpellingDictionaryEntry[];
+      };
+      get_spelling_wr_count: {
+        Args: {
+          p_user_id: string;
+        };
+        Returns: number;
+      };
+      get_world_record_leaderboard: {
+        Args: {
+          p_limit: number;
+        };
+        Returns: WorldRecordLeaderboardEntry[];
       };
       update_own_username: {
         Args: {

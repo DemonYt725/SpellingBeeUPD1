@@ -43,6 +43,12 @@ export function SiteNavigation() {
               Home
             </Link>
             <Link
+              href="/dictionary"
+              className="hidden text-muted transition-colors hover:text-white sm:inline"
+            >
+              Dictionary
+            </Link>
+            <Link
               href="/leaderboard"
               className="text-muted transition-colors hover:text-white"
             >

@@ -1,11 +1,15 @@
+export const SPELLING_DIFFICULTIES = [
+  "beginner",
+  "novice",
+  "moderate",
+  "advanced",
+  "expert",
+  "genius",
+  "master",
+] as const;
+
 export type SpellingDifficulty =
-  | "beginner"
-  | "novice"
-  | "moderate"
-  | "advanced"
-  | "expert"
-  | "genius"
-  | "master";
+  (typeof SPELLING_DIFFICULTIES)[number];
 
 export interface SpellingWord {
   canonical: string;

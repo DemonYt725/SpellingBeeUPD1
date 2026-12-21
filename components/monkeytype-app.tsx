@@ -12,7 +12,9 @@ import {
   playButtonSound,
   unlockSoundEffects,
 } from "@/lib/sound-effects";
-import type { SpellingDifficulty } from "@/lib/spelling-bee/words";
+import {
+  SPELLING_DIFFICULTIES,
+} from "@/lib/spelling-bee/words";
 import { BookOpen, Clock3, Hash, Type } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -20,16 +22,6 @@ const amounts: Record<TestMode, readonly number[]> = {
   time: [15, 30, 60],
   words: [10, 25, 50, 100],
 };
-
-const spellingDifficulties: readonly SpellingDifficulty[] = [
-  "beginner",
-  "novice",
-  "moderate",
-  "advanced",
-  "expert",
-  "genius",
-  "master",
-];
 
 type AppMode = "typing" | "spelling";
 
@@ -238,7 +230,7 @@ export function MonkeytypeApp() {
               </>
             ) : (
               <>
-                {spellingDifficulties.map((difficulty) => (
+                {SPELLING_DIFFICULTIES.map((difficulty) => (
                   <button
                     key={difficulty}
                     type="button"
