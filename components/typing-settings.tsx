@@ -1,47 +1,48 @@
 "use client";
 
-import type {
-  DeleteOnError,
-  FontFamily,
-  FontSize,
-  QuickRestart,
-  StopOnError,
-  TypingPreferences,
-  WordProgression,
+import type { ReactNode } from "react";
+import {
+  ChevronDown,
+  Keyboard,
+  Palette,
+  Search,
+  SlidersHorizontal,
+  Volume2,
+} from "lucide-react";
+import { useState } from "react";
+import { playButtonSound } from "@/lib/sound-effects";
+import {
+  CLICK_SOUNDS,
+  FONT_FAMILY_OPTIONS,
+  type DeleteOnError,
+  type QuickRestart,
+  type StopOnError,
+  type TypingPreferences,
+  type WordProgression,
 } from "@/lib/typing-preferences";
-import type { SpellingDifficulty } from "@/lib/spelling-bee/words";
-import { Settings2, X } from "lucide-react";
-import { useEffect, useState } from "react";
 
-type SettingsCategory =
-  | "typing"
-  | "behavior"
-  | "appearance"
-  | "spelling"
-  | "sound";
+type SettingsCategory = "behavior" | "input" | "appearance" | "sound";
 
 interface TypingSettingsProps {
-  isOpen: boolean;
   preferences: TypingPreferences;
   onPreferenceChange: <K extends keyof TypingPreferences>(
     key: K,
     value: TypingPreferences[K],
   ) => void;
-  onClose: () => void;
 }
 
 interface SettingRowProps {
   title: string;
   description: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }
 
 function SettingRow({ title, description, children }: SettingRowProps) {
   return (
-    <section className="grid gap-5 border-b border-line py-7 sm:grid-cols-[1fr_280px] sm:items-center">
+    <section className="grid gap-5 border-b border-line py-6 sm:grid-cols-[minmax(0,1fr)_minmax(280px,34%)] sm:items-center">
       <div>
-        <h3 className="text-sm font-semibold text-white">{title}</h3>
-        <p className="mt-2 max-w-xl text-xs leading-5 text-muted">
+        <h3 className="font-mono text-xs lowercase text-muted">{title}</h3>
+        <p className="mt-2 max-w-3xl text-sm leading-5 text-white">
           {description}
         </p>
       </div>
@@ -60,7 +61,7 @@ function OptionButtons<T extends string | number>({
   onChange: (value: T) => void;
 }) {
   return (
-    <div className="grid grid-cols-2 gap-1 rounded-sm bg-surface-raised p-1 sm:grid-cols-3">
+    <div className="grid grid-cols-2 gap-1 bg-surface-raised p-1 sm:grid-cols-3">
       {options.map((option) => (
         <button
           key={String(option.value)}
@@ -81,345 +82,468 @@ function OptionButtons<T extends string | number>({
 }
 
 export function TypingSettings({
-  isOpen,
   preferences,
   onPreferenceChange,
-  onClose,
 }: TypingSettingsProps) {
-  const [category, setCategory] =
-    useState<SettingsCategory>("typing");
+  const [search, setSearch] = useState("");
+  const query = search.trim().toLowerCase();
+  const matches = (category: string, title: string, description: string) =>
+    !query ||
+    [category, title, description].some((value) =>
+      value.toLowerCase().includes(query),
+    );
 
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        onClose();
-      }
-    };
-
-    window.addEventListener("keydown", handleEscape);
-    return () => window.removeEventListener("keydown", handleEscape);
-  }, [isOpen, onClose]);
-
-  if (!isOpen) {
-    return null;
-  }
+  const showBehavior =
+    matches(
+      "behavior",
+      "Word progression",
+      "Choose whether completed words disappear immediately, fade away, or remain visible.",
+    ) ||
+    matches(
+      "behavior",
+      "Quick restart",
+      "Restart the active test with a single key.",
+    );
+  const showInput =
+    matches(
+      "input",
+      "Stop on error",
+      "Stop input after an incorrect character or prevent advancing past an incorrect word.",
+    ) ||
+    matches(
+      "input",
+      "Delete on error",
+      "Choose how Backspace handles an incorrect character or word.",
+    );
+  const fontFamilyDescription = "Choose the typeface used by the test.";
+  const visibleFontOptions = FONT_FAMILY_OPTIONS.filter(
+    ({ value, label }) =>
+      !query ||
+      matches("appearance", "Font family", fontFamilyDescription) ||
+      `${value} ${label}`.toLowerCase().includes(query),
+  );
+  const showFontFamilies = visibleFontOptions.length > 0;
+  const showAppearance =
+    matches(
+      "appearance",
+      "Blind mode",
+      "Hide incorrect-character highlighting while preserving accuracy statistics.",
+    ) ||
+    matches("appearance", "Font size", "Change the size of the test words.") ||
+    showFontFamilies;
+  const soundChoiceDescription =
+    "Choose a click sound. Select any option to preview it.";
+  const soundOptions = CLICK_SOUNDS.map((value) => ({
+    value,
+    label: value.replaceAll("-", " "),
+  }));
+  const visibleSoundOptions = soundOptions.filter(
+    ({ value, label }) =>
+      !query ||
+      matches("sound", "Play sound on click", soundChoiceDescription) ||
+      `${value} ${label}`.toLowerCase().includes(query),
+  );
+  const showClickSounds = visibleSoundOptions.length > 0;
+  const showSound =
+    matches(
+      "sound",
+      "Sound effects",
+      "Play soft sounds for button clicks, chat messages, and correctly spelled words.",
+    ) ||
+    matches(
+      "sound",
+      "Volume",
+      "Set the volume for all sound effects.",
+    ) || showClickSounds;
+  const anyResults =
+    showBehavior || showInput || showAppearance || showSound;
 
   const categories: readonly {
     value: SettingsCategory;
     label: string;
+    Icon: typeof SlidersHorizontal;
   }[] = [
-    { value: "typing", label: "Typing Test" },
-    { value: "behavior", label: "Behavior" },
-    { value: "appearance", label: "Appearance" },
-    { value: "spelling", label: "Spelling Bee" },
-    { value: "sound", label: "Sound" },
+    { value: "behavior", label: "behavior", Icon: SlidersHorizontal },
+    { value: "input", label: "input", Icon: Keyboard },
+    { value: "sound", label: "sound", Icon: Volume2 },
+    { value: "appearance", label: "appearance", Icon: Palette },
   ];
 
+  const scrollToCategory = (category: SettingsCategory) => {
+    setSearch("");
+    window.requestAnimationFrame(() => {
+      document
+        .getElementById(`settings-${category}`)
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  };
+
   return (
-    <div
-      className="fixed inset-0 z-50 overflow-y-auto bg-background"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="typing-settings-title"
-    >
-      <header className="sticky top-0 z-10 border-b border-line bg-background/95 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8">
-          <div className="flex items-center gap-3">
-            <Settings2 aria-hidden="true" className="size-4 text-accent" />
-            <h2
-              id="typing-settings-title"
-              className="text-sm font-semibold text-white"
-            >
-              Settings
-            </h2>
-          </div>
+    <main className="mx-auto w-full max-w-[1600px] px-5 pb-16 pt-8 sm:px-8 sm:pt-10">
+      <h1 className="sr-only">Settings</h1>
+
+      <nav
+        aria-label="Settings categories"
+        className="sticky top-0 z-20 flex gap-1 overflow-x-auto rounded-md border border-line bg-surface px-2 py-2"
+      >
+        {categories.map(({ value, label, Icon }) => (
           <button
+            key={value}
             type="button"
-            onClick={onClose}
-            aria-label="Close settings"
-            className="flex items-center gap-2 text-xs text-muted transition-colors hover:text-white"
+            onClick={() => scrollToCategory(value)}
+            className="flex min-h-9 shrink-0 items-center gap-2 px-3 font-mono text-[11px] lowercase text-muted transition-colors hover:bg-surface-raised hover:text-white"
           >
-            <span className="hidden sm:inline">close</span>
-            <X aria-hidden="true" className="size-4" />
+            <Icon aria-hidden="true" className="size-3.5" />
+            {label}
           </button>
-        </div>
-      </header>
+        ))}
+      </nav>
 
-      <div className="mx-auto grid max-w-6xl sm:grid-cols-[210px_1fr]">
-        <aside className="border-b border-line px-5 py-5 sm:min-h-[calc(100vh-64px)] sm:border-b-0 sm:border-r sm:px-6">
-          <nav aria-label="Settings categories">
-            {categories.map((item) => (
-              <button
-                key={item.value}
-                type="button"
-                aria-pressed={category === item.value}
-                onClick={() => setCategory(item.value)}
-                className={`mb-1 w-full px-3 py-2 text-left text-xs transition-colors ${
-                  category === item.value
-                    ? "bg-surface-raised text-white"
-                    : "text-muted hover:text-white"
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </nav>
-        </aside>
+      <label className="mt-3 flex h-11 items-center gap-3 rounded-md border border-line bg-surface px-4 text-muted focus-within:border-line-strong">
+        <Search aria-hidden="true" className="size-4 shrink-0" />
+        <input
+          type="search"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="search settings"
+          aria-label="Search settings"
+          className="h-full w-full bg-transparent font-mono text-sm text-white outline-none placeholder:text-muted"
+        />
+      </label>
 
-        <div className="px-5 py-8 sm:px-10 sm:py-10">
-          {category === "typing" && (
-            <>
-              <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-accent">
-                Typing Test
-              </p>
-              <h3 className="mt-3 text-2xl font-semibold text-white">
-                Test behavior
-              </h3>
+      {!anyResults && (
+        <p className="mt-8 border border-line bg-surface p-5 text-sm text-muted">
+          No settings match “{search}”.
+        </p>
+      )}
 
-              <SettingRow
-                title="Word progression"
-                description="Choose whether completed words disappear immediately, fade away, or remain visible."
-              >
-                <OptionButtons<WordProgression>
-                  value={preferences.wordProgression}
-                  onChange={(value) =>
-                    onPreferenceChange("wordProgression", value)
-                  }
-                  options={[
-                    { value: "teleport", label: "Teleport" },
-                    { value: "smooth", label: "Smooth" },
-                    { value: "notebook", label: "Notebook" },
-                  ]}
-                />
-              </SettingRow>
-
-              <SettingRow
-                title="Blind mode"
-                description="Hide incorrect-character highlighting while preserving accuracy statistics."
-              >
-                <OptionButtons
-                  value={preferences.blindMode ? "on" : "off"}
-                  onChange={(value) =>
-                    onPreferenceChange("blindMode", value === "on")
-                  }
-                  options={[
-                    { value: "off", label: "Off" },
-                    { value: "on", label: "On" },
-                  ]}
-                />
-              </SettingRow>
-            </>
+      {showBehavior && (
+        <section
+          id="settings-behavior"
+          aria-labelledby="settings-behavior-title"
+          className="scroll-mt-24 pt-10"
+        >
+          <h2
+            id="settings-behavior-title"
+            className="flex items-center gap-3 text-4xl font-medium lowercase text-white sm:text-5xl"
+          >
+            <ChevronDown aria-hidden="true" className="size-8 text-muted" />
+            behavior
+          </h2>
+          {matches(
+            "behavior",
+            "Word progression",
+            "Choose whether completed words disappear immediately, fade away, or remain visible.",
+          ) && (
+            <SettingRow
+              title="Word progression"
+              description="Choose whether completed words disappear immediately, fade away, or remain visible."
+            >
+              <OptionButtons<WordProgression>
+                value={preferences.wordProgression}
+                onChange={(value) =>
+                  onPreferenceChange("wordProgression", value)
+                }
+                options={[
+                  { value: "teleport", label: "Teleport" },
+                  { value: "smooth", label: "Smooth" },
+                  { value: "notebook", label: "Notebook" },
+                ]}
+              />
+            </SettingRow>
           )}
-
-          {category === "behavior" && (
-            <>
-              <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-accent">
-                Behavior
-              </p>
-              <h3 className="mt-3 text-2xl font-semibold text-white">
-                Input controls
-              </h3>
-
-              <SettingRow
-                title="Quick restart"
-                description="Restart the active test with a single key."
-              >
-                <OptionButtons<QuickRestart>
-                  value={preferences.quickRestart}
-                  onChange={(value) =>
-                    onPreferenceChange("quickRestart", value)
-                  }
-                  options={[
-                    { value: "off", label: "Off" },
-                    { value: "esc", label: "Esc" },
-                    { value: "tab", label: "Tab" },
-                    { value: "enter", label: "Enter" },
-                  ]}
-                />
-              </SettingRow>
-
-              <SettingRow
-                title="Stop on error"
-                description="Stop input after an incorrect character or prevent advancing past an incorrect word."
-              >
-                <OptionButtons<StopOnError>
-                  value={preferences.stopOnError}
-                  onChange={(value) =>
-                    onPreferenceChange("stopOnError", value)
-                  }
-                  options={[
-                    { value: "off", label: "Off" },
-                    { value: "word", label: "Word" },
-                    { value: "letter", label: "Letter" },
-                  ]}
-                />
-              </SettingRow>
-
-              <SettingRow
-                title="Delete on error"
-                description="Choose how Backspace handles an incorrect character or word."
-              >
-                <OptionButtons<DeleteOnError>
-                  value={preferences.deleteOnError}
-                  onChange={(value) =>
-                    onPreferenceChange("deleteOnError", value)
-                  }
-                  options={[
-                    { value: "off", label: "Off" },
-                    { value: "letter", label: "Letter" },
-                    { value: "letter-hard", label: "Letter hard" },
-                    { value: "word", label: "Word" },
-                    { value: "word-hard", label: "Word hard" },
-                  ]}
-                />
-              </SettingRow>
-            </>
+          {matches(
+            "behavior",
+            "Quick restart",
+            "Restart the active test with a single key.",
+          ) && (
+            <SettingRow
+              title="Quick restart"
+              description="Restart the active test with a single key."
+            >
+              <OptionButtons<QuickRestart>
+                value={preferences.quickRestart}
+                onChange={(value) => onPreferenceChange("quickRestart", value)}
+                options={[
+                  { value: "off", label: "Off" },
+                  { value: "esc", label: "Esc" },
+                  { value: "tab", label: "Tab" },
+                  { value: "enter", label: "Enter" },
+                ]}
+              />
+            </SettingRow>
           )}
+        </section>
+      )}
 
-          {category === "appearance" && (
-            <>
-              <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-accent">
-                Appearance
-              </p>
-              <h3 className="mt-3 text-2xl font-semibold text-white">
-                Reading style
+      {showInput && (
+        <section
+          id="settings-input"
+          aria-labelledby="settings-input-title"
+          className="scroll-mt-24 pt-10"
+        >
+          <h2
+            id="settings-input-title"
+            className="flex items-center gap-3 text-4xl font-medium lowercase text-white sm:text-5xl"
+          >
+            <ChevronDown aria-hidden="true" className="size-8 text-muted" />
+            input
+          </h2>
+          {matches(
+            "input",
+            "Stop on error",
+            "Stop input after an incorrect character or prevent advancing past an incorrect word.",
+          ) && (
+            <SettingRow
+              title="Stop on error"
+              description="Stop input after an incorrect character or prevent advancing past an incorrect word."
+            >
+              <OptionButtons<StopOnError>
+                value={preferences.stopOnError}
+                onChange={(value) => onPreferenceChange("stopOnError", value)}
+                options={[
+                  { value: "off", label: "Off" },
+                  { value: "word", label: "Word" },
+                  { value: "letter", label: "Letter" },
+                ]}
+              />
+            </SettingRow>
+          )}
+          {matches(
+            "input",
+            "Delete on error",
+            "Choose how Backspace handles an incorrect character or word.",
+          ) && (
+            <SettingRow
+              title="Delete on error"
+              description="Choose how Backspace handles an incorrect character or word."
+            >
+              <OptionButtons<DeleteOnError>
+                value={preferences.deleteOnError}
+                onChange={(value) => onPreferenceChange("deleteOnError", value)}
+                options={[
+                  { value: "off", label: "Off" },
+                  { value: "letter", label: "Letter" },
+                  { value: "letter-hard", label: "Letter hard" },
+                  { value: "word", label: "Word" },
+                  { value: "word-hard", label: "Word hard" },
+                ]}
+              />
+            </SettingRow>
+          )}
+        </section>
+      )}
+
+      {showSound && (
+        <section
+          id="settings-sound"
+          aria-labelledby="settings-sound-title"
+          className="scroll-mt-24 pt-10"
+        >
+          <h2
+            id="settings-sound-title"
+            className="flex items-center gap-3 text-4xl font-medium lowercase text-white sm:text-5xl"
+          >
+            <ChevronDown aria-hidden="true" className="size-8 text-muted" />
+            sound
+          </h2>
+          {matches(
+            "sound",
+            "Sound effects",
+            "Play soft sounds for button clicks, chat messages, and correctly spelled words.",
+          ) && (
+            <SettingRow
+              title="Sound effects"
+              description="Play soft sounds for button clicks, chat messages, and correctly spelled words."
+            >
+              <OptionButtons
+                value={preferences.soundEffectsEnabled ? "on" : "off"}
+                onChange={(value) =>
+                  onPreferenceChange("soundEffectsEnabled", value === "on")
+                }
+                options={[
+                  { value: "off", label: "Off" },
+                  { value: "on", label: "On" },
+                ]}
+              />
+            </SettingRow>
+          )}
+          {matches(
+            "sound",
+            "Volume",
+            "Set the volume for all sound effects.",
+          ) && (
+            <SettingRow
+              title="Sound volume"
+              description="Set the volume for all sound effects."
+            >
+              <div className="flex items-center gap-4">
+                <input
+                  id="sound-volume"
+                  aria-label="Sound volume"
+                  type="range"
+                  min="0"
+                  max="100"
+                  step="0.1"
+                  value={preferences.soundVolume}
+                  onChange={(event) =>
+                    onPreferenceChange("soundVolume", Number(event.target.value))
+                  }
+                  className="w-full accent-accent"
+                />
+                <output
+                  htmlFor="sound-volume"
+                  className="w-12 text-right font-mono text-xs text-muted"
+                >
+                  {preferences.soundVolume.toFixed(1)}%
+                </output>
+              </div>
+            </SettingRow>
+          )}
+          {showClickSounds && (
+            <section className="border-b border-line py-6">
+              <h3 className="font-mono text-xs lowercase text-muted">
+                Play sound on click
               </h3>
+              <p className="mt-2 text-sm leading-5 text-white">
+                {soundChoiceDescription}
+              </p>
+              <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+                {visibleSoundOptions.map(({ value, label }) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={preferences.clickSound === value}
+                    aria-label={`Select ${label} click sound`}
+                    onClick={() => {
+                      onPreferenceChange("clickSound", value);
+                      if (
+                        preferences.soundEffectsEnabled &&
+                        preferences.soundVolume > 0
+                      ) {
+                        playButtonSound(
+                          preferences.soundVolume / 100,
+                          value,
+                        );
+                      }
+                    }}
+                    className={`min-h-10 rounded-md px-3 text-xs capitalize transition-colors ${
+                      preferences.clickSound === value
+                        ? "bg-foreground text-background"
+                        : "bg-surface-raised text-muted hover:text-white"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+        </section>
+      )}
 
-              <SettingRow
-                title="Font size"
-                description="Change the size of the test words."
-              >
-                <OptionButtons<FontSize>
+      {showAppearance && (
+        <section
+          id="settings-appearance"
+          aria-labelledby="settings-appearance-title"
+          className="scroll-mt-24 pt-10"
+        >
+          <h2
+            id="settings-appearance-title"
+            className="flex items-center gap-3 text-4xl font-medium lowercase text-white sm:text-5xl"
+          >
+            <ChevronDown aria-hidden="true" className="size-8 text-muted" />
+            appearance
+          </h2>
+          {matches(
+            "appearance",
+            "Blind mode",
+            "Hide incorrect-character highlighting while preserving accuracy statistics.",
+          ) && (
+            <SettingRow
+              title="Blind mode"
+              description="Hide incorrect-character highlighting while preserving accuracy statistics."
+            >
+              <OptionButtons
+                value={preferences.blindMode ? "on" : "off"}
+                onChange={(value) =>
+                  onPreferenceChange("blindMode", value === "on")
+                }
+                options={[
+                  { value: "off", label: "Off" },
+                  { value: "on", label: "On" },
+                ]}
+              />
+            </SettingRow>
+          )}
+          {matches(
+            "appearance",
+            "Font size",
+            "Change the size of the test words.",
+          ) && (
+            <SettingRow
+              title="Font size"
+              description="Choose a size from 0.3 to 1.2. The default 0.5 keeps the current size."
+            >
+              <div className="flex items-center gap-4">
+                <input
+                  id="typing-font-size"
+                  aria-label="Typing text size"
+                  type="range"
+                  min="0.3"
+                  max="1.2"
+                  step="0.1"
                   value={preferences.fontSize}
-                  onChange={(value) =>
-                    onPreferenceChange("fontSize", value)
-                  }
-                  options={[
-                    { value: 1, label: "Small" },
-                    { value: 2, label: "Normal" },
-                    { value: 3, label: "Large" },
-                    { value: 4, label: "XL" },
-                  ]}
-                />
-              </SettingRow>
-
-              <SettingRow
-                title="Font family"
-                description="Choose the typeface used by the test."
-              >
-                <OptionButtons<FontFamily>
-                  value={preferences.fontFamily}
-                  onChange={(value) =>
-                    onPreferenceChange("fontFamily", value)
-                  }
-                  options={[
-                    { value: "geist-mono", label: "Geist Mono" },
-                    { value: "system-mono", label: "System Mono" },
-                    { value: "sans", label: "Sans" },
-                    { value: "serif", label: "Serif" },
-                  ]}
-                />
-              </SettingRow>
-            </>
-          )}
-
-          {category === "spelling" && (
-            <>
-              <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-accent">
-                Spelling Bee
-              </p>
-              <h3 className="mt-3 text-2xl font-semibold text-white">
-                Word difficulty
-              </h3>
-
-              <SettingRow
-                title="Difficulty"
-                description="Choose a vocabulary level for the next Spelling Bee challenge."
-              >
-                <OptionButtons<SpellingDifficulty>
-                  value={preferences.spellingDifficulty}
-                  onChange={(value) =>
-                    onPreferenceChange("spellingDifficulty", value)
-                  }
-                  options={[
-                    { value: "beginner", label: "Beginner" },
-                    { value: "novice", label: "Novice" },
-                    { value: "moderate", label: "Moderate" },
-                    { value: "advanced", label: "Advanced" },
-                    { value: "expert", label: "Expert" },
-                    { value: "genius", label: "Genius" },
-                    { value: "master", label: "Master" },
-                  ]}
-                />
-              </SettingRow>
-            </>
-          )}
-
-          {category === "sound" && (
-            <>
-              <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-accent">
-                Sound
-              </p>
-              <h3 className="mt-3 text-2xl font-semibold text-white">
-                Sound effects
-              </h3>
-
-              <SettingRow
-                title="Sound effects"
-                description="Play soft sounds for button clicks, chat messages, and correctly spelled words."
-              >
-                <OptionButtons
-                  value={preferences.soundEffectsEnabled ? "on" : "off"}
-                  onChange={(value) =>
+                  onChange={(event) =>
                     onPreferenceChange(
-                      "soundEffectsEnabled",
-                      value === "on",
+                      "fontSize",
+                      Number(Number(event.target.value).toFixed(1)),
                     )
                   }
-                  options={[
-                    { value: "off", label: "Off" },
-                    { value: "on", label: "On" },
-                  ]}
+                  className="w-full accent-accent"
                 />
-              </SettingRow>
-
-              <SettingRow
-                title="Volume"
-                description="Set the volume for button and global chat sounds."
-              >
-                <div className="flex items-center gap-4">
-                  <input
-                    id="sound-volume"
-                    aria-label="Sound volume"
-                    type="range"
-                    min="0"
-                    max="100"
-                    step="1"
-                    value={preferences.soundVolume}
-                    onChange={(event) =>
-                      onPreferenceChange(
-                        "soundVolume",
-                        Number(event.target.value),
-                      )
-                    }
-                    className="w-full accent-accent"
-                  />
-                  <output
-                    htmlFor="sound-volume"
-                    className="w-12 text-right font-mono text-xs text-muted"
-                  >
-                    {preferences.soundVolume}%
-                  </output>
-                </div>
-              </SettingRow>
-            </>
+                <output
+                  htmlFor="typing-font-size"
+                  className="w-10 text-right font-mono text-xs text-muted"
+                >
+                  {preferences.fontSize.toFixed(1)}
+                </output>
+              </div>
+            </SettingRow>
           )}
-        </div>
-      </div>
-    </div>
+          {showFontFamilies && (
+            <section className="border-b border-line py-6">
+              <h3 className="font-mono text-xs lowercase text-muted">
+                Font family
+              </h3>
+              <p className="mt-2 text-sm leading-5 text-white">
+                Choose the typeface used by the test.
+              </p>
+              <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+                {visibleFontOptions.map(({ value, label, stack }) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={preferences.fontFamily === value}
+                    aria-label={`Select ${label} font`}
+                    onClick={() =>
+                      onPreferenceChange("fontFamily", value)
+                    }
+                    className={`min-h-10 rounded-md px-3 text-xs transition-colors ${
+                      preferences.fontFamily === value
+                        ? "bg-foreground text-background"
+                        : "bg-surface-raised text-muted hover:text-white"
+                    }`}
+                    style={{ fontFamily: stack }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+        </section>
+      )}
+    </main>
   );
 }

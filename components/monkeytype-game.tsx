@@ -2,19 +2,28 @@
 
 import { MonkeytypeResults } from "@/components/monkeytype-results";
 import { useMonkeytype } from "@/hooks/use-monkeytype";
-import type { TypingResultInput } from "@/hooks/use-account";
+import { useRestartOnInterruption } from "@/hooks/use-restart-on-interruption";
+import type {
+  TypingResultInput,
+  TypingResultSaveResult,
+} from "@/hooks/use-account";
 import {
   countCorrectlyTypedWords,
   type GameConfig,
 } from "@/lib/monkeytype/game";
-import type { TypingPreferences } from "@/lib/typing-preferences";
+import { playButtonSound } from "@/lib/sound-effects";
+import {
+  getFontFamilyStack,
+  type TypingPreferences,
+} from "@/lib/typing-preferences";
 import { RotateCcw } from "lucide-react";
 import {
   useEffect,
+  useCallback,
   useRef,
   useState,
   type KeyboardEvent,
-  type PointerEvent,
+  type MouseEvent as ReactMouseEvent,
 } from "react";
 
 interface MonkeytypeGameProps {
@@ -22,7 +31,17 @@ interface MonkeytypeGameProps {
   preferences: TypingPreferences;
   chatVisible: boolean;
   onCompletionChange: (completed: boolean) => void;
-  onTypingComplete: (input: TypingResultInput) => Promise<void>;
+  onTypingStart: (
+    testMode: TypingResultInput["testMode"],
+    amount: number,
+  ) => Promise<string | null>;
+  onTypingActivity: (
+    sessionId: string,
+    activityCount: number,
+  ) => Promise<void>;
+  onTypingComplete: (
+    input: TypingResultInput,
+  ) => Promise<TypingResultSaveResult>;
 }
 
 function formatMetric(value: number): string {
@@ -38,6 +57,8 @@ export function MonkeytypeGame({
   preferences,
   chatVisible,
   onCompletionChange,
+  onTypingStart,
+  onTypingActivity,
   onTypingComplete,
 }: MonkeytypeGameProps) {
   const {
@@ -52,11 +73,41 @@ export function MonkeytypeGame({
     restart,
   } = useMonkeytype(config);
   const inputRef = useRef<HTMLInputElement>(null);
+  const gameRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const textRef = useRef<HTMLDivElement>(null);
   const currentWordRef = useRef<HTMLSpanElement>(null);
   const [isFocused, setIsFocused] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [windowStart, setWindowStart] = useState(0);
+  const [coinNotice, setCoinNotice] = useState<{
+    coinsAwarded: number;
+    error: string | null;
+  } | null>(null);
+  const coinSessionPromiseRef = useRef<Promise<string | null> | null>(null);
+  const activityCountRef = useRef(0);
+  const lastSentActivityCountRef = useRef(0);
+  const activitySyncInFlightRef = useRef(false);
+  const activitySyncPromiseRef = useRef<Promise<void> | null>(null);
   const recordedCompletionRef = useRef(false);
+  const resetCoinTracking = useCallback(() => {
+    coinSessionPromiseRef.current = null;
+    activityCountRef.current = 0;
+    lastSentActivityCountRef.current = 0;
+    activitySyncInFlightRef.current = false;
+    activitySyncPromiseRef.current = null;
+    setCoinNotice(null);
+  }, []);
+  const restartForInterruption = useCallback(() => {
+    setSaveError(null);
+    setWindowStart(0);
+    resetCoinTracking();
+    restart();
+  }, [resetCoinTracking, restart]);
+  const resumeAfterInterruption = useRestartOnInterruption(
+    gameRef,
+    restartForInterruption,
+  );
 
   useEffect(() => {
     inputRef.current?.focus({ preventScroll: true });
@@ -65,6 +116,93 @@ export function MonkeytypeGame({
   useEffect(() => {
     onCompletionChange(state.status === "completed");
   }, [onCompletionChange, state.status]);
+
+  useEffect(() => {
+    if (
+      state.status !== "playing" ||
+      state.startedAt === null ||
+      coinSessionPromiseRef.current
+    ) {
+      return;
+    }
+
+    coinSessionPromiseRef.current = onTypingStart(
+      state.testMode,
+      state.amount,
+    ).catch((caughtError: unknown) => {
+      setCoinNotice({
+        coinsAwarded: 0,
+        error:
+          caughtError instanceof Error
+            ? caughtError.message
+            : "Unable to start coin tracking for this test.",
+      });
+      return null;
+    });
+  }, [
+    onTypingStart,
+    state.amount,
+    state.startedAt,
+    state.status,
+    state.testMode,
+  ]);
+
+  useEffect(() => {
+    if (state.status !== "playing" || state.startedAt === null) {
+      return;
+    }
+
+    const interval = window.setInterval(() => {
+      const currentActivityCount = activityCountRef.current;
+      const sessionPromise = coinSessionPromiseRef.current;
+
+      if (
+        !sessionPromise ||
+        currentActivityCount <= lastSentActivityCountRef.current ||
+        activitySyncInFlightRef.current
+      ) {
+        return;
+      }
+
+      activitySyncInFlightRef.current = true;
+      const syncPromise = (async () => {
+        const sessionId = await sessionPromise;
+        if (!sessionId) {
+          lastSentActivityCountRef.current = currentActivityCount;
+          return;
+        }
+
+        await onTypingActivity(sessionId, currentActivityCount);
+        lastSentActivityCountRef.current = currentActivityCount;
+      })();
+      activitySyncPromiseRef.current = syncPromise;
+
+      void syncPromise
+        .catch((caughtError: unknown) => {
+          setCoinNotice({
+            coinsAwarded: 0,
+            error:
+              caughtError instanceof Error
+                ? caughtError.message
+                : "Unable to record typing activity for coin rewards.",
+          });
+        })
+        .finally(() => {
+          activitySyncInFlightRef.current = false;
+        });
+    }, 5000);
+
+    return () => window.clearInterval(interval);
+  }, [onTypingActivity, state.startedAt, state.status]);
+
+  useEffect(() => {
+    if (!coinNotice) {
+      return;
+    }
+
+    const timeout = window.setTimeout(() => setCoinNotice(null), 6000);
+    return () => window.clearTimeout(timeout);
+  }, [coinNotice]);
 
   useEffect(() => {
     if (state.status !== "completed") {
@@ -77,24 +215,41 @@ export function MonkeytypeGame({
     }
 
     recordedCompletionRef.current = true;
-    void onTypingComplete({
-      testMode: state.testMode,
-      amount: state.amount,
-      wordsTyped: countCorrectlyTypedWords(state),
-      wpm: stats.wpm,
-      rawWpm: stats.rawWpm,
-      accuracy: stats.accuracy,
-      consistency: stats.consistency,
-      correctCharacters: stats.correctCharacters,
-      incorrectCharacters: stats.incorrectCharacters,
-      elapsedMs: Math.max(0, Math.round(elapsedMs)),
-    }).catch((caughtError: unknown) => {
-      setSaveError(
-        caughtError instanceof Error
-          ? `Could not save this test: ${caughtError.message}`
-          : "Could not save this test.",
-      );
-    });
+    void (async () => {
+      try {
+        await activitySyncPromiseRef.current?.catch(() => undefined);
+        const coinSessionId = coinSessionPromiseRef.current
+          ? await coinSessionPromiseRef.current
+          : null;
+        const result = await onTypingComplete({
+          testMode: state.testMode,
+          amount: state.amount,
+          wordsTyped: countCorrectlyTypedWords(state),
+          wpm: stats.wpm,
+          rawWpm: stats.rawWpm,
+          accuracy: stats.accuracy,
+          consistency: stats.consistency,
+          correctCharacters: stats.correctCharacters,
+          incorrectCharacters: stats.incorrectCharacters,
+          elapsedMs: Math.max(0, Math.round(elapsedMs)),
+          coinSessionId,
+          coinActivityCount: activityCountRef.current,
+        });
+
+        if (result.coinsAwarded > 0 || result.coinError) {
+          setCoinNotice({
+            coinsAwarded: result.coinsAwarded,
+            error: result.coinError,
+          });
+        }
+      } catch (caughtError: unknown) {
+        setSaveError(
+          caughtError instanceof Error
+            ? `Could not save this test: ${caughtError.message}`
+            : "Could not save this test.",
+        );
+      }
+    })();
   }, [
     elapsedMs,
     onTypingComplete,
@@ -108,23 +263,90 @@ export function MonkeytypeGame({
 
   useEffect(() => {
     const container = containerRef.current;
+    const text = textRef.current;
     const currentWord = currentWordRef.current;
 
-    if (!container || !currentWord) {
+    if (!container || !text) {
       return;
     }
 
-    const targetTop = currentWord.offsetTop - container.offsetTop;
-    container.scrollTo({
-      top: Math.max(0, targetTop - container.clientHeight / 2),
-      behavior: "smooth",
-    });
-  }, [state.wordIndex]);
+    if (!currentWord) {
+      return;
+    }
+
+    const advanceWindow = () => {
+      const lineHeight = Number.parseFloat(
+        window.getComputedStyle(text).lineHeight,
+      );
+      if (!Number.isFinite(lineHeight) || lineHeight <= 0) {
+        return;
+      }
+
+      const containerTop = container.getBoundingClientRect().top;
+      const currentTop = currentWord.getBoundingClientRect().top;
+      if (currentTop - containerTop < lineHeight * 2 - 1) {
+        return;
+      }
+
+      const words = Array.from(
+        text.querySelectorAll<HTMLElement>("[data-word-index]"),
+      );
+      const lineStartIndex = words.findIndex((word) => {
+        const top = word.getBoundingClientRect().top;
+        return Math.abs(currentTop - top) < lineHeight / 2;
+      });
+      const previousLineTop =
+        lineStartIndex > 0
+          ? words
+              .slice(0, lineStartIndex)
+              .reduce(
+                (latestTop, word) =>
+                  Math.max(latestTop, word.getBoundingClientRect().top),
+                Number.NEGATIVE_INFINITY,
+              )
+          : Number.NaN;
+      const previousLineStart = words.find((word) => {
+        return (
+          Math.abs(word.getBoundingClientRect().top - previousLineTop) <
+          lineHeight / 2
+        );
+      });
+      const nextStart = previousLineStart
+        ? Number(previousLineStart.dataset.wordIndex)
+        : state.wordIndex;
+
+      if (Number.isFinite(nextStart) && nextStart > windowStart) {
+        setWindowStart(nextStart);
+      }
+    };
+
+    advanceWindow();
+    const observer = new ResizeObserver(advanceWindow);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [
+    preferences.fontFamily,
+    preferences.fontSize,
+    state.wordIndex,
+    windowStart,
+  ]);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing) {
       return;
     }
+
+    const playTypingKeySound = () => {
+      if (
+        preferences.soundEffectsEnabled &&
+        preferences.soundVolume > 0
+      ) {
+        playButtonSound(
+          preferences.soundVolume / 100,
+          preferences.clickSound,
+        );
+      }
+    };
 
     const quickRestartKey =
       preferences.quickRestart === "esc"
@@ -137,12 +359,15 @@ export function MonkeytypeGame({
 
     if (quickRestartKey && event.key === quickRestartKey) {
       event.preventDefault();
+      playTypingKeySound();
       handleRestart();
       return;
     }
 
     if (event.key === "Backspace") {
       event.preventDefault();
+      playTypingKeySound();
+      activityCountRef.current += 1;
       if (event.ctrlKey) {
         handleWordBackspace();
       } else {
@@ -159,60 +384,85 @@ export function MonkeytypeGame({
       !event.altKey
     ) {
       event.preventDefault();
+      playTypingKeySound();
+      activityCountRef.current += 1;
       handleCharacter(event.key);
     }
   };
 
-  const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if ((event.target as HTMLElement).closest("button")) {
+  const handleBoardClick = (event: ReactMouseEvent<HTMLDivElement>) => {
+    if (
+      event.target instanceof Element &&
+      event.target.closest("button")
+    ) {
       return;
     }
+
+    resumeAfterInterruption();
     inputRef.current?.focus({ preventScroll: true });
   };
 
   const handleRestart = () => {
     setSaveError(null);
+    setWindowStart(0);
+    resetCoinTracking();
     restart();
     requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
   };
 
   if (state.status === "completed") {
     return (
-      <MonkeytypeResults
-        state={state}
-        stats={stats}
-        speedSamples={speedSamples}
-        saveError={saveError}
-        onRestart={handleRestart}
-        chatVisible={chatVisible}
-      />
+      <>
+        {coinNotice && (
+          <div
+            role="status"
+            className="fixed right-5 top-20 z-[70] max-w-sm border border-line bg-surface px-4 py-3 text-xs shadow-xl"
+          >
+            {coinNotice.coinsAwarded > 0 && (
+              <p className="font-semibold text-amber-300">
+                +{coinNotice.coinsAwarded} coins earned
+              </p>
+            )}
+            {coinNotice.error && (
+              <p className="text-red-300">{coinNotice.error}</p>
+            )}
+          </div>
+        )}
+        <MonkeytypeResults
+          state={state}
+          stats={stats}
+          speedSamples={speedSamples}
+          saveError={saveError}
+          onRestart={handleRestart}
+          chatVisible={chatVisible}
+        />
+      </>
     );
   }
 
-  const visibleStart =
-    preferences.wordProgression === "notebook"
-      ? 0
-      : Math.max(
-          0,
-          state.wordIndex -
-            (preferences.wordProgression === "smooth" ? 3 : 2),
-        );
-  const visibleEnd = Math.min(
-    state.targetWords.length,
-    visibleStart + 60,
-  );
-  const visibleWords = state.targetWords.slice(visibleStart, visibleEnd);
-  const departingWordIndex =
-    preferences.wordProgression === "smooth" ? state.wordIndex - 4 : -1;
-  const departingWord =
-    departingWordIndex >= 0
-      ? state.targetWords[departingWordIndex]
-      : undefined;
+  const visibleWords = state.targetWords.slice(windowStart, windowStart + 80);
 
   return (
+    <>
+    {coinNotice && (
+      <div
+        role="status"
+        className="fixed right-5 top-20 z-[70] max-w-sm border border-line bg-surface px-4 py-3 text-xs shadow-xl"
+      >
+        {coinNotice.coinsAwarded > 0 && (
+          <p className="font-semibold text-amber-300">
+            +{coinNotice.coinsAwarded} coins earned
+          </p>
+        )}
+        {coinNotice.error && (
+          <p className="text-red-300">{coinNotice.error}</p>
+        )}
+      </div>
+    )}
     <div
+      ref={gameRef}
       className="mx-auto w-full max-w-5xl"
-      onPointerDown={handlePointerDown}
+      onClick={handleBoardClick}
       aria-label="Typing Test continuous typing challenge"
     >
       <input
@@ -277,33 +527,19 @@ export function MonkeytypeGame({
 
       <div
         ref={containerRef}
-        className="relative max-h-[340px] overflow-y-auto pr-3"
+        className="relative h-[5.25em] overflow-hidden pr-3"
         aria-label="Continuous typing text"
+        style={{
+          fontFamily: getFontFamilyStack(preferences.fontFamily),
+          fontSize: `clamp(${24 * (preferences.fontSize / 0.5)}px, ${3.75 * (preferences.fontSize / 0.5)}vw, ${30 * (preferences.fontSize / 0.5)}px)`,
+        }}
       >
         <div
-          className={`font-mono leading-[1.75] tracking-[0.02em] ${{
-            1: "text-xl sm:text-2xl",
-            2: "text-2xl sm:text-3xl",
-            3: "text-3xl sm:text-4xl",
-            4: "text-4xl sm:text-5xl",
-          }[preferences.fontSize]} ${{
-            "geist-mono": "font-mono",
-            "system-mono": "font-system-mono",
-            sans: "font-sans",
-            serif: "font-serif",
-          }[preferences.fontFamily]}`}
+          ref={textRef}
+          className="leading-[1.75] tracking-[0.02em]"
         >
-          {preferences.wordProgression === "smooth" && departingWord && (
-            <span
-              key={`departing-${state.wordIndex}-${departingWordIndex}`}
-              aria-hidden="true"
-              className="word-departing"
-            >
-              {departingWord}{" "}
-            </span>
-          )}
           {visibleWords.map((targetWord, visibleIndex) => {
-            const wordIndex = visibleStart + visibleIndex;
+            const wordIndex = windowStart + visibleIndex;
             const isCurrentWord = wordIndex === state.wordIndex;
             const input =
               wordIndex < state.wordIndex
@@ -313,7 +549,10 @@ export function MonkeytypeGame({
                   : "";
 
             return (
-              <span key={`${wordIndex}-${targetWord}`}>
+              <span
+                key={`${wordIndex}-${targetWord}`}
+                data-word-index={wordIndex}
+              >
                 <span
                   ref={isCurrentWord ? currentWordRef : undefined}
                   className="inline-block whitespace-nowrap"
@@ -340,11 +579,16 @@ export function MonkeytypeGame({
                             : "text-muted"
                       }
                     >
-                      {isTyped ? typedCharacter : targetCharacter}
+                      {isTyped
+                        ? preferences.blindMode
+                          ? targetCharacter
+                          : typedCharacter
+                        : targetCharacter}
                     </span>
                   );
                   })}
-                  {input.length > targetWord.length && (
+                  {!preferences.blindMode &&
+                    input.length > targetWord.length && (
                     <span className="text-red-400">
                       {input.slice(targetWord.length)}
                     </span>
@@ -365,5 +609,6 @@ export function MonkeytypeGame({
           : "click the text to focus"}
       </p>
     </div>
+    </>
   );
 }

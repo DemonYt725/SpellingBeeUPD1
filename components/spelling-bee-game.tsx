@@ -1,6 +1,7 @@
 "use client";
 
 import { useSpellingBee } from "@/hooks/use-spelling-bee";
+import { useRestartOnInterruption } from "@/hooks/use-restart-on-interruption";
 import { getWordTimeLimitMs } from "@/lib/spelling-bee/game";
 import type {
   SpellingWordInput,
@@ -9,14 +10,18 @@ import type {
 import type { SpellingPracticeWord } from "@/lib/spelling-bee/game";
 import type { SpellingDifficulty } from "@/lib/spelling-bee/words";
 import { playSuccessSound } from "@/lib/sound-effects";
-import type { TypingPreferences } from "@/lib/typing-preferences";
+import {
+  getFontFamilyStack,
+  type TypingPreferences,
+} from "@/lib/typing-preferences";
 import { RotateCcw } from "lucide-react";
 import {
   useEffect,
+  useCallback,
   useRef,
   useState,
   type KeyboardEvent,
-  type PointerEvent,
+  type MouseEvent as ReactMouseEvent,
 } from "react";
 
 interface SpellingBeeGameProps {
@@ -57,10 +62,19 @@ export function SpellingBeeGame({
     practiceWords: practiceWords ?? undefined,
   });
   const inputRef = useRef<HTMLInputElement>(null);
+  const gameRef = useRef<HTMLDivElement>(null);
   const [isFocused, setIsFocused] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const recordedWordRef = useRef(false);
   const playedSuccessSoundRef = useRef(false);
+  const restartForInterruption = useCallback(() => {
+    setSaveError(null);
+    restart();
+  }, [restart]);
+  const resumeAfterInterruption = useRestartOnInterruption(
+    gameRef,
+    restartForInterruption,
+  );
 
   useEffect(() => {
     inputRef.current?.focus({ preventScroll: true });
@@ -183,10 +197,15 @@ export function SpellingBeeGame({
     }
   };
 
-  const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if ((event.target as HTMLElement).closest("button")) {
+  const handleBoardClick = (event: ReactMouseEvent<HTMLDivElement>) => {
+    if (
+      event.target instanceof Element &&
+      event.target.closest("button")
+    ) {
       return;
     }
+
+    resumeAfterInterruption();
     inputRef.current?.focus({ preventScroll: true });
   };
 
@@ -202,8 +221,9 @@ export function SpellingBeeGame({
 
   return (
     <div
+      ref={gameRef}
       className="mx-auto w-full max-w-5xl"
-      onPointerDown={handlePointerDown}
+      onClick={handleBoardClick}
       aria-label="Spelling Bee typing challenge"
     >
       <input
@@ -285,17 +305,11 @@ export function SpellingBeeGame({
 
         {state.status === "typing" && (
           <div
-            className={`font-mono leading-[1.6] tracking-[0.02em] ${{
-              1: "text-4xl sm:text-5xl",
-              2: "text-5xl sm:text-6xl",
-              3: "text-6xl sm:text-7xl",
-              4: "text-7xl sm:text-8xl",
-            }[preferences.fontSize]} ${{
-              "geist-mono": "font-mono",
-              "system-mono": "font-system-mono",
-              sans: "font-sans",
-              serif: "font-serif",
-            }[preferences.fontFamily]}`}
+            className="leading-[1.6] tracking-[0.02em]"
+            style={{
+              fontFamily: getFontFamilyStack(preferences.fontFamily),
+              fontSize: `clamp(${48 * (preferences.fontSize / 0.5)}px, ${7.5 * (preferences.fontSize / 0.5)}vw, ${60 * (preferences.fontSize / 0.5)}px)`,
+            }}
           >
             {state.currentInput || (
               <span className="typing-caret inline-block h-12 w-px bg-accent" />
@@ -312,12 +326,11 @@ export function SpellingBeeGame({
         {state.status === "success" && (
           <div className="text-center">
             <p
-              className={`font-mono font-semibold tracking-[0.02em] text-white ${{
-                1: "text-5xl",
-                2: "text-6xl",
-                3: "text-7xl",
-                4: "text-8xl",
-              }[preferences.fontSize]}`}
+              className="font-semibold tracking-[0.02em] text-white"
+              style={{
+                fontFamily: getFontFamilyStack(preferences.fontFamily),
+                fontSize: `${60 * (preferences.fontSize / 0.5)}px`,
+              }}
             >
               {targetWord.canonical}
             </p>

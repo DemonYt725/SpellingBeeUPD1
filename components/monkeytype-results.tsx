@@ -72,11 +72,11 @@ export function MonkeytypeResults({
     chartSamples.unshift({ elapsedMs: 0, wpm: 0 });
   }
 
+  const lastSample = chartSamples[chartSamples.length - 1];
   const finalSample = {
     elapsedMs: stats.elapsedMs,
-    wpm: stats.wpm,
+    wpm: lastSample?.wpm ?? 0,
   };
-  const lastSample = chartSamples[chartSamples.length - 1];
   if (lastSample && lastSample.elapsedMs >= stats.elapsedMs) {
     chartSamples[chartSamples.length - 1] = finalSample;
   } else {
@@ -84,7 +84,7 @@ export function MonkeytypeResults({
   }
 
   const maxSampledWpm = Math.max(
-    stats.wpm,
+    0,
     ...chartSamples.map((sample) => sample.wpm),
   );
   const graphMaxWpm = Math.max(20, Math.ceil(maxSampledWpm / 20) * 20);
@@ -182,7 +182,7 @@ export function MonkeytypeResults({
                   typing speed
                 </h2>
                 <p className="mt-1 text-xs text-muted">
-                  WPM throughout the test
+                  Rolling WPM in 2-second windows
                 </p>
               </div>
               <div className="flex items-center gap-4 font-mono text-[10px] uppercase tracking-[0.12em] text-muted">

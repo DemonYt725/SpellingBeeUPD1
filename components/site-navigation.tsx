@@ -55,6 +55,12 @@ export function SiteNavigation() {
               Leaderboard
             </Link>
             <Link
+              href="/shop"
+              className="text-muted transition-colors hover:text-white"
+            >
+              Shop
+            </Link>
+            <Link
               href="/settings"
               className="text-muted transition-colors hover:text-white"
             >

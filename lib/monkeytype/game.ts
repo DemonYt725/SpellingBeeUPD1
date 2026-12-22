@@ -13,12 +13,14 @@ export type GameConfig =
       durationSeconds: number;
       stopOnError?: StopOnError;
       deleteOnError?: DeleteOnError;
+      blindMode?: boolean;
     }
   | {
       testMode: "words";
       wordCount: number;
       stopOnError?: StopOnError;
       deleteOnError?: DeleteOnError;
+      blindMode?: boolean;
     };
 
 export interface GameState {
@@ -28,6 +30,7 @@ export interface GameState {
   durationMs: number;
   stopOnError: StopOnError;
   deleteOnError: DeleteOnError;
+  blindMode: boolean;
   blocked: boolean;
   targetWords: readonly string[];
   typedWords: readonly string[];
@@ -149,6 +152,7 @@ export function createInitialState(
       config.testMode === "time" ? config.durationSeconds * 1000 : 0,
     stopOnError: config.stopOnError ?? "off",
     deleteOnError: config.deleteOnError ?? "off",
+    blindMode: config.blindMode ?? false,
     blocked: false,
     targetWords,
     typedWords: Array<string>(targetWords.length).fill(""),
@@ -334,6 +338,14 @@ function reduceInput(
 
   const targetWord = state.targetWords[state.wordIndex] ?? "";
   const startedAt = state.startedAt ?? action.now;
+
+  if (
+    state.blindMode &&
+    action.character !== " " &&
+    state.currentInput.length >= targetWord.length
+  ) {
+    return state;
+  }
 
   if (action.character === " ") {
     if (state.currentInput.length === 0) {

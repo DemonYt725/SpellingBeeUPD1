@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { useAccount } from "@/hooks/use-account";
 import {
@@ -801,6 +802,7 @@ export function BanBlocker({ account }: { account: Account }) {
 
 export function AccountButton({ account }: { account: Account }) {
   const [open, setOpen] = useState(false);
+  const isShopPage = usePathname() === "/shop";
   const [statsMode, setStatsMode] = useState<"typing" | "spelling">(
     "typing",
   );
@@ -825,14 +827,31 @@ export function AccountButton({ account }: { account: Account }) {
   return (
     <>
       <div className="flex items-center gap-1">
-        <Link
-          href={`/profile/${encodeURIComponent(account.profile.username)}`}
-          aria-label={`View ${account.profile.username}'s profile`}
-          className="flex h-11 items-center gap-3 border border-line bg-surface px-4 text-xs text-white hover:border-line-strong"
-        >
-          <UserRound aria-hidden="true" className="size-4 text-accent" />
-          <span className="hidden sm:inline">{account.profile.username}</span>
-        </Link>
+        <div className="flex flex-col items-end">
+          <Link
+            href={`/profile/${encodeURIComponent(account.profile.username)}`}
+            aria-label={`View ${account.profile.username}'s profile`}
+            className="flex h-11 items-center gap-3 border border-line bg-surface px-4 text-xs text-white hover:border-line-strong"
+          >
+            <UserRound aria-hidden="true" className="size-4 text-accent" />
+            <span className="hidden sm:inline">{account.profile.username}</span>
+          </Link>
+          {isShopPage && (
+            <p
+              aria-live="polite"
+              title={account.coinBalanceError ?? undefined}
+              className={`pr-2 pt-1 font-mono text-[10px] ${
+                account.coinBalance === null
+                  ? "text-muted"
+                  : "text-amber-300"
+              }`}
+            >
+              {account.coinBalance === null
+                ? "coins unavailable"
+                : `${account.coinBalance.toLocaleString()} coins`}
+            </p>
+          )}
+        </div>
         <button
           type="button"
           onClick={() => setOpen((value) => !value)}

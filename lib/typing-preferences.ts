@@ -7,8 +7,101 @@ export type DeleteOnError =
   | "letter-hard"
   | "word"
   | "word-hard";
-export type FontSize = 1 | 2 | 3 | 4;
-export type FontFamily = "geist-mono" | "system-mono" | "sans" | "serif";
+export type FontSize = number;
+export const FONT_FAMILY_OPTIONS = [
+  {
+    value: "geist-mono",
+    label: "Geist Mono",
+    stack: "var(--font-geist-mono), monospace",
+  },
+  {
+    value: "system-mono",
+    label: "System Mono",
+    stack:
+      "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace",
+  },
+  {
+    value: "courier-new",
+    label: "Courier New",
+    stack: "'Courier New', Courier, monospace",
+  },
+  {
+    value: "consolas",
+    label: "Consolas",
+    stack: "Consolas, 'Lucida Console', monospace",
+  },
+  {
+    value: "lucida-console",
+    label: "Lucida Console",
+    stack: "'Lucida Console', Monaco, monospace",
+  },
+  {
+    value: "sans",
+    label: "Arial",
+    stack: "Arial, Helvetica, sans-serif",
+  },
+  {
+    value: "system-sans",
+    label: "System Sans",
+    stack: "system-ui, sans-serif",
+  },
+  {
+    value: "verdana",
+    label: "Verdana",
+    stack: "Verdana, sans-serif",
+  },
+  {
+    value: "trebuchet",
+    label: "Trebuchet MS",
+    stack: "'Trebuchet MS', sans-serif",
+  },
+  {
+    value: "comic-sans",
+    label: "Comic Sans MS",
+    stack: "'Comic Sans MS', 'Comic Sans', cursive",
+  },
+  {
+    value: "serif",
+    label: "Georgia",
+    stack: "Georgia, serif",
+  },
+  {
+    value: "times-new-roman",
+    label: "Times New Roman",
+    stack: "'Times New Roman', Times, serif",
+  },
+  {
+    value: "impact",
+    label: "Impact",
+    stack: "Impact, sans-serif",
+  },
+] as const;
+export type FontFamily = (typeof FONT_FAMILY_OPTIONS)[number]["value"];
+
+export function getFontFamilyStack(fontFamily: FontFamily): string {
+  return (
+    FONT_FAMILY_OPTIONS.find((option) => option.value === fontFamily)?.stack ??
+    FONT_FAMILY_OPTIONS[0].stack
+  );
+}
+
+export const CLICK_SOUNDS = [
+  "off",
+  "click",
+  "beep",
+  "pop",
+  "typewriter",
+  "osu",
+  "hitmarker",
+  "sine",
+  "sawtooth",
+  "square",
+  "triangle",
+  "pentatonic",
+  "wholetone",
+  "rubber-keys",
+] as const;
+export type ClickSound = (typeof CLICK_SOUNDS)[number];
 
 export interface TypingPreferences {
   wordProgression: WordProgression;
@@ -17,23 +110,27 @@ export interface TypingPreferences {
   stopOnError: StopOnError;
   deleteOnError: DeleteOnError;
   fontSize: FontSize;
+  fontSizeScaleVersion: 2;
   fontFamily: FontFamily;
   spellingDifficulty: SpellingDifficulty;
   soundEffectsEnabled: boolean;
   soundVolume: number;
+  clickSound: ClickSound;
 }
 
 export const DEFAULT_TYPING_PREFERENCES: TypingPreferences = {
-  wordProgression: "teleport",
+  wordProgression: "notebook",
   quickRestart: "off",
   blindMode: false,
   stopOnError: "off",
   deleteOnError: "off",
-  fontSize: 2,
+  fontSize: 0.5,
+  fontSizeScaleVersion: 2,
   fontFamily: "geist-mono",
   spellingDifficulty: "beginner",
   soundEffectsEnabled: true,
   soundVolume: 35,
+  clickSound: "click",
 };
 
 export const TYPING_PREFERENCES_KEY = "typing-test-preferences";
@@ -65,6 +162,12 @@ export function parseTypingPreferences(value: string): TypingPreferences {
     candidate.soundVolume === undefined
       ? DEFAULT_TYPING_PREFERENCES.soundVolume
       : candidate.soundVolume;
+  const validClickSounds: readonly string[] = CLICK_SOUNDS;
+  const clickSound =
+    typeof candidate.clickSound === "string" &&
+    validClickSounds.includes(candidate.clickSound)
+      ? candidate.clickSound
+      : DEFAULT_TYPING_PREFERENCES.clickSound;
   const validProgressions = ["teleport", "smooth", "notebook"];
   const validQuickRestart = ["off", "esc", "tab", "enter"];
   const validStopOnError = ["off", "word", "letter"];
@@ -75,8 +178,21 @@ export function parseTypingPreferences(value: string): TypingPreferences {
     "word",
     "word-hard",
   ];
-  const validFontSizes = [1, 2, 3, 4];
-  const validFontFamilies = ["geist-mono", "system-mono", "sans", "serif"];
+  const validFontFamilies: readonly string[] = FONT_FAMILY_OPTIONS.map(
+    ({ value }) => value,
+  );
+  const legacyFontSizes: Record<number, number> = {
+    1: 0.4,
+    2: 0.5,
+    3: 0.8,
+    4: 1.2,
+  };
+  const fontSize =
+    candidate.fontSizeScaleVersion === 2
+      ? candidate.fontSize
+      : typeof candidate.fontSize === "number"
+        ? legacyFontSizes[candidate.fontSize]
+        : undefined;
   const validSpellingDifficulties = [
     "beginner",
     "novice",
@@ -92,14 +208,17 @@ export function parseTypingPreferences(value: string): TypingPreferences {
     typeof candidate.blindMode !== "boolean" ||
     !validStopOnError.includes(String(candidate.stopOnError)) ||
     !validDeleteOnError.includes(String(candidate.deleteOnError)) ||
-    !validFontSizes.includes(candidate.fontSize as number) ||
+    typeof fontSize !== "number" ||
+    !Number.isFinite(fontSize) ||
+    fontSize < 0.3 ||
+    fontSize > 1.2 ||
     !validFontFamilies.includes(String(candidate.fontFamily)) ||
     !validSpellingDifficulties.includes(
       String(candidate.spellingDifficulty),
     ) ||
     typeof soundEffectsEnabled !== "boolean" ||
     typeof soundVolume !== "number" ||
-    !Number.isInteger(soundVolume) ||
+    !Number.isFinite(soundVolume) ||
     soundVolume < 0 ||
     soundVolume > 100
   ) {
@@ -112,12 +231,14 @@ export function parseTypingPreferences(value: string): TypingPreferences {
     blindMode: candidate.blindMode,
     stopOnError: candidate.stopOnError as StopOnError,
     deleteOnError: candidate.deleteOnError as DeleteOnError,
-    fontSize: candidate.fontSize as FontSize,
+    fontSize,
+    fontSizeScaleVersion: 2,
     fontFamily: candidate.fontFamily as FontFamily,
     spellingDifficulty:
       candidate.spellingDifficulty as SpellingDifficulty,
     soundEffectsEnabled,
     soundVolume,
+    clickSound: clickSound as ClickSound,
   };
 }
 import type { SpellingDifficulty } from "@/lib/spelling-bee/words";

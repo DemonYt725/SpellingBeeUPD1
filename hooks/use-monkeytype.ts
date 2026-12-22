@@ -24,10 +24,50 @@ type InputEvent =
   | { type: "backspace" }
   | { type: "wordBackspace" };
 
+interface CorrectCharacterSample {
+  elapsedMs: number;
+  correctCharacters: number;
+}
+
+const SPEED_SAMPLE_INTERVAL_MS = 500;
+const SPEED_WINDOW_MS = 2000;
+const MIN_SPEED_WINDOW_MS = 1000;
+
+function calculateWindowWpm(
+  samples: readonly CorrectCharacterSample[],
+  current: CorrectCharacterSample,
+): number {
+  const firstSample = samples[0];
+  if (!firstSample) {
+    return 0;
+  }
+
+  const cutoff = Math.max(0, current.elapsedMs - SPEED_WINDOW_MS);
+  let baseline = firstSample;
+
+  for (const sample of samples) {
+    if (sample.elapsedMs > cutoff) {
+      break;
+    }
+    baseline = sample;
+  }
+
+  const windowMs = current.elapsedMs - baseline.elapsedMs;
+  if (windowMs < MIN_SPEED_WINDOW_MS) {
+    return 0;
+  }
+
+  const correctCharacters = Math.max(
+    0,
+    current.correctCharacters - baseline.correctCharacters,
+  );
+  return (correctCharacters * 12000) / windowMs;
+}
+
 function configKey(config: GameConfig): string {
   return config.testMode === "time"
-    ? `time:${config.durationSeconds}:${config.stopOnError ?? "off"}:${config.deleteOnError ?? "off"}`
-    : `words:${config.wordCount}:${config.stopOnError ?? "off"}:${config.deleteOnError ?? "off"}`;
+    ? `time:${config.durationSeconds}:${config.stopOnError ?? "off"}:${config.deleteOnError ?? "off"}:${config.blindMode ?? false}`
+    : `words:${config.wordCount}:${config.stopOnError ?? "off"}:${config.deleteOnError ?? "off"}:${config.blindMode ?? false}`;
 }
 
 export function useMonkeytype(config: GameConfig) {
@@ -46,7 +86,8 @@ export function useMonkeytype(config: GameConfig) {
   const initialConfigRef = useRef(config);
   const stateRef = useRef<GameState>(state);
   const wpmSamplesRef = useRef<SpeedSample[]>([]);
-  const lastSampleAtRef = useRef(0);
+  const correctCharacterSamplesRef = useRef<CorrectCharacterSample[]>([]);
+  const lastSampleAtRef = useRef<number | null>(null);
 
   const flushInput = useCallback(() => {
     animationFrameRef.current = null;
@@ -101,6 +142,19 @@ export function useMonkeytype(config: GameConfig) {
         state.startedAt !== null && state.endedAt !== null
           ? Math.max(0, state.endedAt - state.startedAt)
           : 0;
+      const finalCharacterSample = {
+        elapsedMs: completedElapsedMs,
+        correctCharacters: state.correctCharacters,
+      };
+      const characterSamples = [
+        { elapsedMs: 0, correctCharacters: 0 },
+        ...correctCharacterSamplesRef.current.filter(
+          (sample) =>
+            sample.elapsedMs > 0 &&
+            sample.elapsedMs < completedElapsedMs,
+        ),
+        finalCharacterSample,
+      ];
       const completedSamples = wpmSamplesRef.current.filter(
         (sample) => sample.elapsedMs <= completedElapsedMs,
       );
@@ -114,7 +168,7 @@ export function useMonkeytype(config: GameConfig) {
 
       const finalSample = {
         elapsedMs: completedElapsedMs,
-        wpm: calculateStats(state, completedElapsedMs).wpm,
+        wpm: calculateWindowWpm(characterSamples, finalCharacterSample),
       };
       const lastSample = completedSamples[completedSamples.length - 1];
       if (lastSample && lastSample.elapsedMs >= completedElapsedMs) {
@@ -147,7 +201,8 @@ export function useMonkeytype(config: GameConfig) {
     }
     inputQueueRef.current = [];
     wpmSamplesRef.current = [];
-    lastSampleAtRef.current = 0;
+    correctCharacterSamplesRef.current = [];
+    lastSampleAtRef.current = null;
     setSpeedSamples([]);
     setConsistency(0);
     dispatch({
@@ -184,14 +239,32 @@ export function useMonkeytype(config: GameConfig) {
       }
 
       if (
-        lastSampleAtRef.current === 0 ||
-        now - lastSampleAtRef.current >= 500
+        lastSampleAtRef.current === null
       ) {
-        lastSampleAtRef.current = now;
-        wpmSamplesRef.current.push({
+        lastSampleAtRef.current = startedAt;
+        correctCharacterSamplesRef.current = [
+          { elapsedMs: 0, correctCharacters: 0 },
+        ];
+      }
+
+      if (now - lastSampleAtRef.current >= SPEED_SAMPLE_INTERVAL_MS) {
+        const characterSample = {
           elapsedMs,
-          wpm: calculateStats(stateRef.current, elapsedMs).wpm,
-        });
+          correctCharacters: stateRef.current.correctCharacters,
+        };
+        correctCharacterSamplesRef.current.push(characterSample);
+
+        if (elapsedMs >= MIN_SPEED_WINDOW_MS) {
+          wpmSamplesRef.current.push({
+            elapsedMs,
+            wpm: calculateWindowWpm(
+              correctCharacterSamplesRef.current,
+              characterSample,
+            ),
+          });
+        }
+
+        lastSampleAtRef.current = now;
       }
     };
 
@@ -252,7 +325,8 @@ export function useMonkeytype(config: GameConfig) {
     }
     inputQueueRef.current = [];
     wpmSamplesRef.current = [];
-    lastSampleAtRef.current = 0;
+    correctCharacterSamplesRef.current = [];
+    lastSampleAtRef.current = null;
     setSpeedSamples([]);
     setConsistency(0);
     dispatch({

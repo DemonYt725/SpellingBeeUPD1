@@ -151,7 +151,10 @@ export function MonkeytypeApp() {
         return;
       }
 
-      playButtonSound(preferences.soundVolume / 100);
+      playButtonSound(
+        preferences.soundVolume / 100,
+        preferences.clickSound,
+      );
     };
 
     document.addEventListener("pointerdown", unlock);
@@ -166,6 +169,7 @@ export function MonkeytypeApp() {
   }, [
     preferences.soundEffectsEnabled,
     preferences.soundVolume,
+    preferences.clickSound,
   ]);
 
   const selectMode = (nextMode: TestMode) => {
@@ -181,12 +185,14 @@ export function MonkeytypeApp() {
           durationSeconds: amount,
           stopOnError: preferences.stopOnError,
           deleteOnError: preferences.deleteOnError,
+          blindMode: preferences.blindMode,
         }
       : {
           testMode,
           wordCount: amount,
           stopOnError: preferences.stopOnError,
           deleteOnError: preferences.deleteOnError,
+          blindMode: preferences.blindMode,
         };
 
   return (
@@ -374,6 +380,8 @@ export function MonkeytypeApp() {
             preferences={preferences}
             chatVisible={chatVisible}
             onCompletionChange={setTypingResultsVisible}
+            onTypingStart={account.startCoinTypingSession}
+            onTypingActivity={account.recordCoinTypingActivity}
             onTypingComplete={account.saveTypingResult}
           />
         ) : (

@@ -90,9 +90,52 @@ export interface WorldRecordLeaderboardEntry {
   wrs_claimed: number;
 }
 
+export type CoinWallet = {
+  user_id: string;
+  balance: number;
+  updated_at: string;
+};
+
+export type CoinTransaction = {
+  id: string;
+  user_id: string;
+  direction: "earned" | "spent";
+  amount: number;
+  source: string;
+  typing_session_id: string | null;
+  created_at: string;
+};
+
 export interface Database {
   public: {
     Tables: {
+      coin_wallets: {
+        Row: CoinWallet;
+        Insert: {
+          user_id: string;
+          balance?: number;
+          updated_at?: string;
+        };
+        Update: {
+          balance?: number;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      coin_transactions: {
+        Row: CoinTransaction;
+        Insert: {
+          id?: string;
+          user_id: string;
+          direction: "earned" | "spent";
+          amount: number;
+          source: string;
+          typing_session_id?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<CoinTransaction>;
+        Relationships: [];
+      };
       profiles: {
         Row: Profile;
         Insert: {
@@ -185,6 +228,41 @@ export interface Database {
           p_elapsed_ms: number;
         };
         Returns: string;
+      };
+      start_coin_typing_test: {
+        Args: {
+          p_test_mode: "time" | "words";
+          p_amount: number;
+        };
+        Returns: string;
+      };
+      record_coin_typing_activity: {
+        Args: {
+          p_session_id: string;
+          p_activity_count: number;
+        };
+        Returns: undefined;
+      };
+      award_typing_coins: {
+        Args: {
+          p_session_id: string;
+          p_typing_result_id: string;
+          p_activity_count: number;
+        };
+        Returns: number;
+      };
+      spend_coins: {
+        Args: {
+          p_amount: number;
+          p_source: string;
+        };
+        Returns: number;
+      };
+      set_coin_reward_multiplier: {
+        Args: {
+          p_multiplier: number;
+        };
+        Returns: undefined;
       };
       record_spelling_word: {
         Args: {

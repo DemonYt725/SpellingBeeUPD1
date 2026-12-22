@@ -248,7 +248,13 @@ export function DictionaryBrowser() {
                     : "border-line hover:border-line-strong"
                 }`}
               >
-                <h2 className="text-2xl font-semibold text-white sm:text-3xl">
+                <h2
+                  className={`font-semibold text-white ${
+                    difficulty === "genius" || difficulty === "master"
+                      ? "break-all text-base sm:text-lg"
+                      : "text-2xl sm:text-3xl"
+                  }`}
+                >
                   {entry.word}
                 </h2>
                 <p className="mt-4 font-mono text-xs text-muted">

@@ -29,6 +29,13 @@ export interface TypingResultInput {
   correctCharacters: number;
   incorrectCharacters: number;
   elapsedMs: number;
+  coinSessionId: string | null;
+  coinActivityCount: number;
+}
+
+export interface TypingResultSaveResult {
+  coinsAwarded: number;
+  coinError: string | null;
 }
 
 export interface SpellingWordInput {
@@ -72,6 +79,8 @@ export function useAccount() {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [stats, setStats] = useState<UserStats | null>(null);
+  const [coinBalance, setCoinBalance] = useState<number | null>(null);
+  const [coinBalanceError, setCoinBalanceError] = useState<string | null>(null);
   const [ban, setBan] = useState<ActiveBan | null>(null);
   const [banCheckLoading, setBanCheckLoading] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -105,6 +114,29 @@ export function useAccount() {
     setStats(data);
   }, []);
 
+  const refreshCoinBalance = useCallback(async (userId: string) => {
+    const { data, error: walletError } = await supabase
+      .from("coin_wallets")
+      .select("balance")
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    if (walletError) {
+      setCoinBalance(null);
+      setCoinBalanceError(formatSupabaseError(walletError));
+      return;
+    }
+
+    if (!data) {
+      setCoinBalance(null);
+      setCoinBalanceError("Coin wallet is not available for this account.");
+      return;
+    }
+
+    setCoinBalance(Number(data.balance));
+    setCoinBalanceError(null);
+  }, []);
+
   const refreshBan = useCallback(async () => {
     const { data, error: banError } =
       await supabase.schema("public").rpc("get_current_ban", {});
@@ -121,11 +153,14 @@ export function useAccount() {
       setSession(nextSession);
       setProfile(null);
       setStats(null);
+      setCoinBalance(null);
+      setCoinBalanceError(null);
       setBan(null);
       setError(null);
       setBanCheckLoading(Boolean(nextSession?.user.id));
 
       if (nextSession?.user.id) {
+        void refreshCoinBalance(nextSession.user.id);
         try {
           await Promise.all([
             refreshProfile(nextSession.user.id),
@@ -158,7 +193,7 @@ export function useAccount() {
         setBanCheckLoading(false);
       }
     },
-    [refreshBan, refreshProfile, refreshStats],
+    [refreshBan, refreshCoinBalance, refreshProfile, refreshStats],
   );
 
   useEffect(() => {
@@ -196,6 +231,24 @@ export function useAccount() {
       subscription.unsubscribe();
     };
   }, [refreshAccount]);
+
+  useEffect(() => {
+    const userId = session?.user.id;
+    if (!userId) {
+      return;
+    }
+
+    const handleCoinBalanceUpdate = () => {
+      void refreshCoinBalance(userId);
+    };
+
+    window.addEventListener("coin-balance-updated", handleCoinBalanceUpdate);
+    return () =>
+      window.removeEventListener(
+        "coin-balance-updated",
+        handleCoinBalanceUpdate,
+      );
+  }, [refreshCoinBalance, session?.user.id]);
 
   const signUp = useCallback(
     async (email: string, password: string, username: string) => {
@@ -317,13 +370,58 @@ export function useAccount() {
     }
   }, []);
 
-  const saveTypingResult = useCallback(
-    async (input: TypingResultInput) => {
+  const startCoinTypingSession = useCallback(
+    async (testMode: TypingResultInput["testMode"], amount: number) => {
+      if (!session?.user.id) {
+        return null;
+      }
+
+      const { data, error: rpcError } = await supabase.schema("public").rpc(
+        "start_coin_typing_test",
+        {
+          p_test_mode: testMode,
+          p_amount: amount,
+        },
+      );
+
+      if (rpcError) {
+        throw rpcError;
+      }
+
+      return data;
+    },
+    [session],
+  );
+
+  const recordCoinTypingActivity = useCallback(
+    async (sessionId: string, activityCount: number) => {
       if (!session?.user.id) {
         return;
       }
 
       const { error: rpcError } = await supabase.schema("public").rpc(
+        "record_coin_typing_activity",
+        {
+          p_session_id: sessionId,
+          p_activity_count: activityCount,
+        },
+      );
+
+      if (rpcError) {
+        throw rpcError;
+      }
+    },
+    [session],
+  );
+
+  const saveTypingResult = useCallback(
+    async (input: TypingResultInput): Promise<TypingResultSaveResult> => {
+      if (!session?.user.id) {
+        return { coinsAwarded: 0, coinError: null };
+      }
+
+      const { data: typingResultId, error: rpcError } =
+        await supabase.schema("public").rpc(
         "record_typing_result",
         {
           p_test_mode: input.testMode,
@@ -343,8 +441,33 @@ export function useAccount() {
         throw rpcError;
       }
 
-      await refreshStats(session.user.id);
-      await refreshBan();
+      let coinsAwarded = 0;
+      let coinError: string | null = null;
+      if (input.coinSessionId) {
+        try {
+          const { data: awarded, error: coinRpcError } =
+            await supabase.schema("public").rpc("award_typing_coins", {
+              p_session_id: input.coinSessionId,
+              p_typing_result_id: typingResultId,
+              p_activity_count: input.coinActivityCount,
+            });
+
+          if (coinRpcError) {
+            throw coinRpcError;
+          }
+
+          coinsAwarded = awarded ?? 0;
+          window.dispatchEvent(new Event("coin-balance-updated"));
+        } catch (caughtError) {
+          coinError = formatSupabaseError(caughtError);
+        }
+      }
+
+      await Promise.all([
+        refreshStats(session.user.id),
+        refreshBan(),
+      ]);
+      return { coinsAwarded, coinError };
     },
     [refreshBan, refreshStats, session],
   );
@@ -512,6 +635,8 @@ export function useAccount() {
     session,
     profile,
     stats,
+    coinBalance,
+    coinBalanceError,
     ban,
     banCheckLoading,
     loading,
@@ -523,6 +648,8 @@ export function useAccount() {
     updateUsername,
     requestPasswordReset,
     equipBadge,
+    startCoinTypingSession,
+    recordCoinTypingActivity,
     saveTypingResult,
     saveSpellingWord,
     getBannedPlayers,

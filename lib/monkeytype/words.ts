@@ -12,7 +12,7 @@ export const MONKEYTYPE_WORDS = [
   "that",
   "for",
   "they",
-  "I",
+  "i",
   "with",
   "as",
   "not",
