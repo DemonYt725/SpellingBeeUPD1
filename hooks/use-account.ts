@@ -3,6 +3,7 @@
 import { supabase } from "@/lib/supabase/client";
 import type {
   ActiveBan,
+  AutoBanThresholdOverride,
   BadgeCode,
   BannedPlayersPage,
   LeaderboardEntry,
@@ -393,6 +394,43 @@ export function useAccount() {
     return data as boolean;
   }, []);
 
+  const getAutoBanThresholdOverrides = useCallback(
+    async (): Promise<AutoBanThresholdOverride[]> => {
+      const { data, error: rpcError } =
+        await supabase.schema("public").rpc(
+          "get_auto_ban_threshold_overrides",
+          {},
+        );
+
+      if (rpcError) {
+        throw rpcError;
+      }
+
+      return data as AutoBanThresholdOverride[];
+    },
+    [],
+  );
+
+  const setAutoBanThreshold = useCallback(
+    async (username: string, thresholdWpm: number) => {
+      const { data, error: rpcError } =
+        await supabase.schema("public").rpc(
+          "admin_set_auto_ban_threshold",
+          {
+            p_username: username,
+            p_threshold_wpm: thresholdWpm,
+          },
+        );
+
+      if (rpcError) {
+        throw rpcError;
+      }
+
+      return data as boolean;
+    },
+    [],
+  );
+
   const getLeaderboard = useCallback(
     async (
       limit: number,
@@ -490,6 +528,8 @@ export function useAccount() {
     getBannedPlayers,
     banPlayer,
     unbanPlayer,
+    getAutoBanThresholdOverrides,
+    setAutoBanThreshold,
     getLeaderboard,
     getWorldRecordLeaderboard,
   };

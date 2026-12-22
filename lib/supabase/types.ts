@@ -63,6 +63,12 @@ export interface BannedPlayersPage {
   page_count: number;
 }
 
+export interface AutoBanThresholdOverride {
+  username: string;
+  threshold_wpm: number;
+  updated_at: string;
+}
+
 export interface LeaderboardEntry {
   username: string;
   total_words: number;
@@ -226,6 +232,17 @@ export interface Database {
       admin_ban_player: {
         Args: {
           p_username: string;
+        };
+        Returns: boolean;
+      };
+      get_auto_ban_threshold_overrides: {
+        Args: Record<string, never>;
+        Returns: AutoBanThresholdOverride[];
+      };
+      admin_set_auto_ban_threshold: {
+        Args: {
+          p_username: string;
+          p_threshold_wpm: number;
         };
         Returns: boolean;
       };

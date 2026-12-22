@@ -6,12 +6,20 @@ import {
   validatePassword,
   validateUsername,
 } from "@/lib/account-validation";
-import type { BannedPlayersPage } from "@/lib/supabase/types";
+import {
+  useOnlinePlayers,
+  type OnlinePlayers,
+} from "@/hooks/use-online-players";
+import type {
+  AutoBanThresholdOverride,
+  BannedPlayersPage,
+} from "@/lib/supabase/types";
 import {
   Crown,
   Ellipsis,
   LogOut,
   ShieldBan,
+  Users,
   UserRound,
 } from "lucide-react";
 import {
@@ -35,20 +43,48 @@ function formatElapsed(milliseconds: number): string {
     .padStart(2, "0")}`;
 }
 
-function OwnerPanel({ account }: { account: Account }) {
+function OwnerPanel({
+  account,
+  onlinePlayers,
+}: {
+  account: Account;
+  onlinePlayers: OnlinePlayers;
+}) {
   const [open, setOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [data, setData] = useState<BannedPlayersPage | null>(null);
+  const [thresholdOverrides, setThresholdOverrides] = useState<
+    AutoBanThresholdOverride[] | null
+  >(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [thresholdError, setThresholdError] = useState<string | null>(null);
   const [banUsername, setBanUsername] = useState("");
   const [banSubmitting, setBanSubmitting] = useState(false);
+  const [thresholdUsername, setThresholdUsername] = useState("");
+  const [thresholdWpm, setThresholdWpm] = useState("400");
+  const [thresholdSubmitting, setThresholdSubmitting] = useState(false);
   const [unbanUsername, setUnbanUsername] = useState<string | null>(null);
   const [unbanConfirmation, setUnbanConfirmation] = useState<
     Record<string, string>
   >({});
   const getBannedPlayers = account.getBannedPlayers;
+  const getAutoBanThresholdOverrides = account.getAutoBanThresholdOverrides;
+
+  const loadThresholdOverrides = useCallback(async () => {
+    setThresholdError(null);
+
+    try {
+      setThresholdOverrides(await getAutoBanThresholdOverrides());
+    } catch (caughtError) {
+      setThresholdError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "Unable to load automatic-ban thresholds.",
+      );
+    }
+  }, [getAutoBanThresholdOverrides]);
 
   const loadPage = useCallback(
     async (nextPage: number) => {
@@ -114,6 +150,33 @@ function OwnerPanel({ account }: { account: Account }) {
     }
   };
 
+  const handleSaveThreshold = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setActionError(null);
+    setThresholdSubmitting(true);
+
+    try {
+      const saved = await account.setAutoBanThreshold(
+        thresholdUsername,
+        Number(thresholdWpm),
+      );
+      if (!saved) {
+        throw new Error("No player has that exact username.");
+      }
+
+      setThresholdUsername("");
+      await loadThresholdOverrides();
+    } catch (caughtError) {
+      setActionError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "Unable to update this player's automatic-ban threshold.",
+      );
+    } finally {
+      setThresholdSubmitting(false);
+    }
+  };
+
   const handleUnban = async (username: string) => {
     setActionError(null);
     setUnbanUsername(username);
@@ -149,6 +212,7 @@ function OwnerPanel({ account }: { account: Account }) {
           setOpen(true);
           setPage(1);
           void loadPage(1);
+          void loadThresholdOverrides();
         }}
         className="mt-4 flex h-10 w-full items-center justify-center gap-2 border border-yellow-400/40 text-xs text-yellow-300"
       >
@@ -161,13 +225,57 @@ function OwnerPanel({ account }: { account: Account }) {
           className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-5"
           onClick={() => setOpen(false)}
         >
-          <section
+          <div
             role="dialog"
             aria-label="Owner panel"
             aria-modal="true"
-            className="max-h-[calc(100dvh-2.5rem)] w-full max-w-3xl overflow-y-auto border border-yellow-400/50 bg-surface p-5 sm:p-7"
+            className="flex max-h-[calc(100dvh-2.5rem)] w-full max-w-5xl flex-col gap-3 overflow-y-auto md:flex-row md:overflow-visible"
             onClick={(event) => event.stopPropagation()}
           >
+            <aside
+              aria-label="Players online"
+              className="flex max-h-44 shrink-0 flex-col border border-emerald-500/40 bg-surface p-4 md:max-h-[calc(100dvh-2.5rem)] md:w-52"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Users aria-hidden="true" className="size-4 text-emerald-300" />
+                  <h2 className="text-xs font-semibold text-white">
+                    Players online
+                  </h2>
+                </div>
+                <span className="font-mono text-xs text-emerald-300">
+                  {onlinePlayers.count ?? "…"}
+                </span>
+              </div>
+              <div
+                aria-live="polite"
+                className="mt-3 min-h-0 flex-1 space-y-1 overflow-y-auto"
+              >
+                {onlinePlayers.error ? (
+                  <p role="alert" className="text-xs leading-5 text-amber-300">
+                    Presence unavailable: {onlinePlayers.error}
+                  </p>
+                ) : onlinePlayers.count === null ? (
+                  <p className="text-xs text-muted">Connecting...</p>
+                ) : onlinePlayers.players.length === 0 ? (
+                  <p className="text-xs text-muted">No players online.</p>
+                ) : (
+                  onlinePlayers.players.map((player) => (
+                    <Link
+                      key={player.userId}
+                      href={`/profile/${encodeURIComponent(player.username)}`}
+                      className="block truncate px-2 py-1.5 text-xs text-muted hover:bg-surface-raised hover:text-white"
+                    >
+                      {player.username}
+                    </Link>
+                  ))
+                )}
+              </div>
+            </aside>
+
+            <section
+              className="max-h-[calc(100dvh-2.5rem)] w-full min-w-0 flex-1 overflow-y-auto border border-yellow-400/50 bg-surface p-5 sm:p-7"
+            >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <Crown aria-hidden="true" className="size-5 text-yellow-300" />
@@ -183,6 +291,84 @@ function OwnerPanel({ account }: { account: Account }) {
                 Close
               </button>
             </div>
+
+            <p className="mt-6 font-mono text-[10px] uppercase tracking-[0.18em] text-yellow-300">
+              Automatic-ban WPM overrides
+            </p>
+            <p className="mt-2 text-xs leading-5 text-muted">
+              Players below use their selected WPM instead of the default 400 WPM threshold.
+            </p>
+            <form
+              onSubmit={handleSaveThreshold}
+              className="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_8rem_auto]"
+            >
+              <label className="min-w-0">
+                <span className="sr-only">Exact username for threshold</span>
+                <input
+                  type="text"
+                  value={thresholdUsername}
+                  onChange={(event) => setThresholdUsername(event.target.value)}
+                  autoComplete="off"
+                  placeholder="Type the exact username"
+                  className="h-10 w-full border border-line bg-background px-3 text-xs text-white outline-none focus:border-yellow-300"
+                />
+              </label>
+              <label>
+                <span className="sr-only">Automatic-ban WPM threshold</span>
+                <select
+                  value={thresholdWpm}
+                  onChange={(event) => setThresholdWpm(event.target.value)}
+                  className="h-10 w-full border border-line bg-background px-3 text-xs text-white outline-none focus:border-yellow-300"
+                >
+                  {[400, 500, 550, 600, 650, 700, 750, 800].map((wpm) => (
+                    <option key={wpm} value={wpm}>
+                      {wpm} WPM
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="submit"
+                disabled={
+                  thresholdSubmitting ||
+                  !thresholdUsername ||
+                  thresholdUsername.trim() !== thresholdUsername
+                }
+                className="h-10 border border-yellow-400/40 px-4 text-xs text-yellow-300 disabled:opacity-40"
+              >
+                {thresholdSubmitting ? "Saving..." : "Save threshold"}
+              </button>
+            </form>
+
+            {thresholdError && (
+              <p role="alert" className="mt-3 text-xs text-red-400">
+                {thresholdError}
+              </p>
+            )}
+            {thresholdOverrides && thresholdOverrides.length > 0 ? (
+              <div className="mt-4 grid gap-px bg-line sm:grid-cols-2">
+                {thresholdOverrides.map((override) => (
+                  <div
+                    key={override.username}
+                    className="flex items-center justify-between gap-3 bg-surface p-3"
+                  >
+                    <Link
+                      href={`/profile/${encodeURIComponent(override.username)}`}
+                      className="truncate text-xs font-semibold text-white hover:text-accent hover:underline"
+                    >
+                      {override.username}
+                    </Link>
+                    <span className="shrink-0 font-mono text-xs text-yellow-300">
+                      {override.threshold_wpm} WPM
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : thresholdOverrides && !thresholdError ? (
+              <p className="mt-4 text-xs text-muted">
+                No player-specific thresholds.
+              </p>
+            ) : null}
 
             <p className="mt-6 font-mono text-[10px] uppercase tracking-[0.18em] text-yellow-300">
               Banned players
@@ -303,7 +489,8 @@ function OwnerPanel({ account }: { account: Account }) {
                 Next
               </button>
             </div>
-          </section>
+            </section>
+          </div>
         </div>,
         document.body,
       )}
@@ -617,6 +804,17 @@ export function AccountButton({ account }: { account: Account }) {
   const [statsMode, setStatsMode] = useState<"typing" | "spelling">(
     "typing",
   );
+  const onlineIdentity =
+    account.session && account.profile && !account.ban
+      ? {
+          userId: account.session.user.id,
+          username: account.profile.username,
+        }
+      : null;
+  const onlinePlayers = useOnlinePlayers(
+    onlineIdentity?.userId ?? null,
+    onlineIdentity?.username ?? null,
+  );
 
   if (!account.session || !account.profile) {
     return null;
@@ -769,7 +967,7 @@ export function AccountButton({ account }: { account: Account }) {
           >
             View global leaderboard
           </Link>
-          <OwnerPanel account={account} />
+          <OwnerPanel account={account} onlinePlayers={onlinePlayers} />
         </section>
       )}
     </>

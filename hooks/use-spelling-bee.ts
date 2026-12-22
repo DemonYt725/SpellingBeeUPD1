@@ -102,15 +102,27 @@ export function useSpellingBee(config: GameConfig) {
   const nextWordTimerRef = useRef<number | null>(null);
   const advanceToNextWord = useCallback(() => {
     const currentWord = state.targetWords[state.wordIndex]?.canonical;
+    const nextPracticeWordIndex = state.practiceWords
+      ? (state.practiceWordIndex + 1) % state.practiceWords.length
+      : state.practiceWordIndex;
+    const nextPracticeWord =
+      state.practiceWords?.[nextPracticeWordIndex];
+
     dispatch({
       type: "next",
-      word: createSpellingWord(
-        state.difficulty,
-        Math.random,
-        currentWord,
-      ),
+      word:
+        nextPracticeWord?.word ??
+        createSpellingWord(state.difficulty, Math.random, currentWord),
+      difficulty: nextPracticeWord?.difficulty ?? state.difficulty,
+      practiceWordIndex: nextPracticeWordIndex,
     });
-  }, [state.difficulty, state.targetWords, state.wordIndex]);
+  }, [
+    state.difficulty,
+    state.practiceWordIndex,
+    state.practiceWords,
+    state.targetWords,
+    state.wordIndex,
+  ]);
 
   useEffect(() => {
     return () => {

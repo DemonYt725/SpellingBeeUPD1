@@ -13,6 +13,17 @@ export type GameStatus =
 
 export interface GameConfig {
   difficulty: SpellingDifficulty;
+  practiceWords?: readonly SpellingPracticeWord[];
+}
+
+export interface SpellingPracticeWord {
+  difficulty: SpellingDifficulty;
+  word: SpellingWord;
+}
+
+export interface SpellingPracticeSelection {
+  difficulty: SpellingDifficulty;
+  word: string;
 }
 
 export interface WordResult {
@@ -25,6 +36,8 @@ export interface WordResult {
 export interface GameState {
   status: GameStatus;
   difficulty: SpellingDifficulty;
+  practiceWords: readonly SpellingPracticeWord[] | null;
+  practiceWordIndex: number;
   targetWords: readonly SpellingWord[];
   wordIndex: number;
   currentInput: string;
@@ -59,7 +72,12 @@ export type GameAction =
   | { type: "enableTyping" }
   | { type: "submit"; now: number }
   | { type: "timeout"; now: number }
-  | { type: "next"; word: SpellingWord }
+  | {
+      type: "next";
+      word: SpellingWord;
+      difficulty: SpellingDifficulty;
+      practiceWordIndex: number;
+    }
   | { type: "reset"; state: GameState };
 
 function seededRandom(seed: number): () => number {
@@ -111,10 +129,21 @@ export function createInitialState(
   config: GameConfig,
   random = seededRandom(configSeed(config)),
 ): GameState {
+  const practiceWords =
+    config.practiceWords && config.practiceWords.length > 0
+      ? config.practiceWords
+      : null;
+  const firstPracticeWord = practiceWords?.[0];
+
   return {
     status: "announcing",
-    difficulty: config.difficulty,
-    targetWords: [createSpellingWord(config.difficulty, random)],
+    difficulty: firstPracticeWord?.difficulty ?? config.difficulty,
+    practiceWords,
+    practiceWordIndex: 0,
+    targetWords: [
+      firstPracticeWord?.word ??
+        createSpellingWord(config.difficulty, random),
+    ],
     wordIndex: 0,
     currentInput: "",
     typingStartedAt: null,
@@ -319,6 +348,8 @@ export function gameReducer(
     return {
       ...state,
       status: "announcing",
+      difficulty: action.difficulty,
+      practiceWordIndex: action.practiceWordIndex,
       targetWords: [action.word],
       wordIndex: 0,
       currentInput: "",

@@ -14,9 +14,23 @@ import {
 } from "@/lib/sound-effects";
 import {
   SPELLING_DIFFICULTIES,
+  type SpellingDifficulty,
 } from "@/lib/spelling-bee/words";
+import type { SpellingPracticeWord } from "@/lib/spelling-bee/game";
+import {
+  clearSpellingPractice,
+  getServerSpellingPracticeSnapshot,
+  getSpellingPracticeSnapshot,
+  SPELLING_PRACTICE_STORAGE_ERROR,
+  subscribeToSpellingPractice,
+} from "@/lib/spelling-bee/practice-storage";
 import { BookOpen, Clock3, Hash, Type } from "lucide-react";
-import { useEffect, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 const amounts: Record<TestMode, readonly number[]> = {
   time: [15, 30, 60],
@@ -25,12 +39,59 @@ const amounts: Record<TestMode, readonly number[]> = {
 
 type AppMode = "typing" | "spelling";
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isSpellingDifficulty(
+  value: unknown,
+): value is SpellingDifficulty {
+  return SPELLING_DIFFICULTIES.some((difficulty) => difficulty === value);
+}
+
+function parsePracticeWords(
+  value: string,
+): readonly SpellingPracticeWord[] | null {
+  const parsed: unknown = JSON.parse(value);
+  if (!Array.isArray(parsed) || parsed.length === 0) {
+    return null;
+  }
+
+  const practiceWords: SpellingPracticeWord[] = [];
+  for (const item of parsed) {
+    if (
+      !isRecord(item) ||
+      !isSpellingDifficulty(item.difficulty) ||
+      typeof item.word !== "string"
+    ) {
+      return null;
+    }
+
+    const alternatives = item.word.split("/");
+    if (!alternatives.every((word) => /^[a-z]+$/.test(word))) {
+      return null;
+    }
+
+    practiceWords.push({
+      difficulty: item.difficulty,
+      word: {
+        canonical: alternatives[0],
+        alternatives,
+      },
+    });
+  }
+
+  return practiceWords;
+}
+
 export function MonkeytypeApp() {
   const [testMode, setTestMode] = useState<TestMode>("time");
   const [amount, setAmount] = useState(30);
   const [appMode, setAppMode] = useState<AppMode>("typing");
   const [typingResultsVisible, setTypingResultsVisible] =
     useState(false);
+  const [practiceActionError, setPracticeActionError] =
+    useState<string | null>(null);
   const { preferences, updatePreference } = useTypingPreferences();
   const account = useAccount();
   const chatVisible = Boolean(account.session && account.profile);
@@ -38,8 +99,38 @@ export function MonkeytypeApp() {
     account.session && account.profile && !account.ban
       ? account.session.user.id
       : null;
+  const onlineUsername = onlineUserId ? account.profile?.username ?? null : null;
   const { count: onlineCount, error: onlineError } =
-    useOnlinePlayers(onlineUserId);
+    useOnlinePlayers(onlineUserId, onlineUsername);
+  const practiceStorageSnapshot = useSyncExternalStore(
+    subscribeToSpellingPractice,
+    getSpellingPracticeSnapshot,
+    getServerSpellingPracticeSnapshot,
+  );
+  const practiceState = useMemo(() => {
+    if (practiceStorageSnapshot === SPELLING_PRACTICE_STORAGE_ERROR) {
+      return {
+        words: null,
+        error: "Unable to read your saved practice words.",
+      };
+    }
+
+    if (!practiceStorageSnapshot) {
+      return { words: null, error: null };
+    }
+
+    try {
+      const words = parsePracticeWords(practiceStorageSnapshot);
+      return words
+        ? { words, error: null }
+        : { words: null, error: "The saved practice word list is invalid." };
+    } catch {
+      return { words: null, error: "The saved practice word list is invalid." };
+    }
+  }, [practiceStorageSnapshot]);
+  const practiceWords = practiceState.words;
+  const practiceError = practiceActionError ?? practiceState.error;
+  const displayedMode: AppMode = practiceWords ? "spelling" : appMode;
 
   useEffect(() => {
     if (
@@ -145,15 +236,25 @@ export function MonkeytypeApp() {
           <div className="flex gap-1 rounded-sm border border-line bg-surface p-1 font-mono text-xs">
             <button
               type="button"
-              aria-pressed={appMode === "typing"}
+              aria-pressed={displayedMode === "typing"}
               onClick={() => {
-                if (appMode !== "typing") {
+                if (displayedMode !== "typing") {
                   setTypingResultsVisible(false);
+                }
+                try {
+                  clearSpellingPractice();
+                  setPracticeActionError(null);
+                } catch (caughtError: unknown) {
+                  setPracticeActionError(
+                    caughtError instanceof Error
+                      ? `Unable to clear practice words: ${caughtError.message}`
+                      : "Unable to clear practice words.",
+                  );
                 }
                 setAppMode("typing");
               }}
               className={`flex h-9 items-center gap-2 px-4 transition-colors ${
-                appMode === "typing"
+                displayedMode === "typing"
                   ? "bg-surface-raised text-white"
                   : "text-muted hover:text-white"
               }`}
@@ -163,13 +264,14 @@ export function MonkeytypeApp() {
             </button>
             <button
               type="button"
-              aria-pressed={appMode === "spelling"}
+              aria-pressed={displayedMode === "spelling"}
               onClick={() => {
                 setTypingResultsVisible(false);
+                setPracticeActionError(null);
                 setAppMode("spelling");
               }}
               className={`flex h-9 items-center gap-2 px-4 transition-colors ${
-                appMode === "spelling"
+                displayedMode === "spelling"
                   ? "bg-surface-raised text-white"
                   : "text-muted hover:text-white"
               }`}
@@ -180,10 +282,16 @@ export function MonkeytypeApp() {
           </div>
         </div>
 
+        {practiceError && (
+          <p role="alert" className="mb-5 text-center text-sm text-red-400">
+            {practiceError}
+          </p>
+        )}
+
         {!typingResultsVisible && (
         <div className="mb-10 flex items-center justify-center">
           <div className="flex flex-wrap items-center justify-center gap-1 rounded-sm border border-line bg-surface p-1 font-mono text-xs">
-            {appMode === "typing" ? (
+            {displayedMode === "typing" ? (
               <>
             <button
               type="button"
@@ -259,7 +367,7 @@ export function MonkeytypeApp() {
         </div>
         )}
 
-        {appMode === "typing" ? (
+        {displayedMode === "typing" ? (
           <MonkeytypeGame
             key={`${testMode}:${amount}:${preferences.stopOnError}:${preferences.deleteOnError}`}
             config={config}
@@ -270,8 +378,15 @@ export function MonkeytypeApp() {
           />
         ) : (
           <SpellingBeeGame
-            key={preferences.spellingDifficulty}
+            key={`${preferences.spellingDifficulty}:${
+              practiceWords
+                ?.map(({ difficulty, word }) =>
+                  `${difficulty}:${word.canonical}:${word.alternatives.join("/")}`,
+                )
+                .join(",") ?? "normal"
+            }`}
             difficulty={preferences.spellingDifficulty}
+            practiceWords={practiceWords}
             preferences={preferences}
             onSpellingWordComplete={account.saveSpellingWord}
           />

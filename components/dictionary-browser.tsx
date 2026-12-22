@@ -8,6 +8,9 @@ import {
   SPELLING_DIFFICULTIES,
   type SpellingDifficulty,
 } from "@/lib/spelling-bee/words";
+import type { SpellingPracticeSelection } from "@/lib/spelling-bee/game";
+import { saveSpellingPractice } from "@/lib/spelling-bee/practice-storage";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 function getErrorMessage(error: unknown): string {
@@ -28,9 +31,15 @@ function formatWpm(value: number): string {
 }
 
 export function DictionaryBrowser() {
+  const router = useRouter();
   const [userId, setUserId] = useState<string | null>(null);
   const [difficulty, setDifficulty] =
     useState<SpellingDifficulty>("beginner");
+  const [multipleSelection, setMultipleSelection] = useState(false);
+  const [selectedWords, setSelectedWords] = useState<
+    SpellingPracticeSelection[]
+  >([]);
+  const [practiceError, setPracticeError] = useState<string | null>(null);
   const [response, setResponse] = useState<{
     queryKey: string;
     entries: SpellingDictionaryEntry[];
@@ -100,8 +109,45 @@ export function DictionaryBrowser() {
     : null;
   const loading = response?.queryKey !== queryKey;
 
+  const startPractice = (words: readonly SpellingPracticeSelection[]) => {
+    setPracticeError(null);
+    try {
+      saveSpellingPractice(words);
+    } catch (caughtError: unknown) {
+      setPracticeError(
+        caughtError instanceof Error
+          ? `Unable to save practice words: ${caughtError.message}`
+          : "Unable to save practice words.",
+      );
+      return;
+    }
+
+    router.push("/");
+  };
+
+  const togglePracticeWord = (word: string) => {
+    setSelectedWords((current) => {
+      const alreadySelected = current.some(
+        (selection) =>
+          selection.difficulty === difficulty && selection.word === word,
+      );
+      if (alreadySelected) {
+        return current.filter(
+          (selection) =>
+            selection.difficulty !== difficulty || selection.word !== word,
+        );
+      }
+
+      return [...current, { difficulty, word }];
+    });
+  };
+
   return (
-    <main className="mx-auto w-full max-w-6xl px-5 py-12 sm:px-8 sm:py-16">
+    <main
+      className={`mx-auto w-full max-w-6xl px-5 pt-12 sm:px-8 sm:pt-16 ${
+        multipleSelection ? "pb-28" : "pb-12 sm:pb-16"
+      }`}
+    >
       <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-accent">
         Spelling Bee
       </p>
@@ -134,6 +180,38 @@ export function DictionaryBrowser() {
         ))}
       </nav>
 
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <button
+          type="button"
+          aria-pressed={multipleSelection}
+          onClick={() => {
+            const nextMode = !multipleSelection;
+            setMultipleSelection(nextMode);
+            if (!nextMode) {
+              setSelectedWords([]);
+            }
+            setPracticeError(null);
+          }}
+          className={`min-h-10 border px-4 text-xs transition-colors ${
+            multipleSelection
+              ? "border-accent/60 bg-accent/10 text-accent"
+              : "border-line text-muted hover:border-line-strong hover:text-white"
+          }`}
+        >
+          Multiple word selection (for practice mode)
+        </button>
+        {multipleSelection && (
+          <p aria-live="polite" className="font-mono text-xs text-muted">
+            {selectedWords.length} selected
+          </p>
+        )}
+      </div>
+      {practiceError && (
+        <p role="alert" className="mt-3 text-sm text-red-400">
+          {practiceError}
+        </p>
+      )}
+
       <section
         aria-label={`${difficulty} spelling words`}
         aria-live="polite"
@@ -159,7 +237,16 @@ export function DictionaryBrowser() {
             {entries.map((entry) => (
               <article
                 key={entry.word}
-                className="min-h-36 border border-line bg-surface p-5 transition-colors hover:border-line-strong"
+                className={`min-h-36 border bg-surface p-5 transition-colors ${
+                  multipleSelection &&
+                  selectedWords.some(
+                    (selection) =>
+                      selection.difficulty === difficulty &&
+                      selection.word === entry.word,
+                  )
+                    ? "border-accent/60"
+                    : "border-line hover:border-line-strong"
+                }`}
               >
                 <h2 className="text-2xl font-semibold text-white sm:text-3xl">
                   {entry.word}
@@ -171,8 +258,55 @@ export function DictionaryBrowser() {
                 <p className="mt-1 font-mono text-xs text-muted">
                   your PB - {formatWpm(entry.personal_best_wpm)}
                 </p>
+                <button
+                  type="button"
+                  aria-pressed={
+                    multipleSelection
+                      ? selectedWords.some(
+                          (selection) =>
+                            selection.difficulty === difficulty &&
+                            selection.word === entry.word,
+                        )
+                      : undefined
+                  }
+                  onClick={() => {
+                    if (multipleSelection) {
+                      togglePracticeWord(entry.word);
+                    } else {
+                      startPractice([{ difficulty, word: entry.word }]);
+                    }
+                  }}
+                  className="mt-4 h-9 border border-accent/40 px-3 text-xs text-accent transition-colors hover:border-accent hover:bg-accent/10"
+                >
+                  {multipleSelection
+                    ? selectedWords.some(
+                        (selection) =>
+                          selection.difficulty === difficulty &&
+                          selection.word === entry.word,
+                      )
+                      ? "Remove word"
+                      : "Add word"
+                    : "Practice Word"}
+                </button>
               </article>
             ))}
+          </div>
+        )}
+        {multipleSelection && (
+          <div className="pointer-events-none fixed inset-x-0 bottom-3 z-40 flex justify-center px-4">
+            <div className="pointer-events-auto flex w-full max-w-sm items-center justify-between gap-3 border border-line bg-surface/95 p-2 shadow-xl backdrop-blur">
+              <p aria-live="polite" className="font-mono text-xs text-muted">
+                {selectedWords.length} selected
+              </p>
+              <button
+                type="button"
+                disabled={selectedWords.length === 0}
+                onClick={() => startPractice(selectedWords)}
+                className="h-8 border border-accent/50 px-3 text-[11px] text-accent transition-colors hover:border-accent hover:bg-accent/10 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Start practice
+              </button>
+            </div>
           </div>
         )}
       </section>

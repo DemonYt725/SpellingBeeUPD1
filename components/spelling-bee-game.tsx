@@ -6,6 +6,7 @@ import type {
   SpellingWordInput,
   SpellingWordResult,
 } from "@/hooks/use-account";
+import type { SpellingPracticeWord } from "@/lib/spelling-bee/game";
 import type { SpellingDifficulty } from "@/lib/spelling-bee/words";
 import { playSuccessSound } from "@/lib/sound-effects";
 import type { TypingPreferences } from "@/lib/typing-preferences";
@@ -20,6 +21,7 @@ import {
 
 interface SpellingBeeGameProps {
   difficulty: SpellingDifficulty;
+  practiceWords?: readonly SpellingPracticeWord[] | null;
   preferences: TypingPreferences;
   onSpellingWordComplete: (
     input: SpellingWordInput,
@@ -36,6 +38,7 @@ function formatElapsed(milliseconds: number): string {
 
 export function SpellingBeeGame({
   difficulty,
+  practiceWords,
   preferences,
   onSpellingWordComplete,
 }: SpellingBeeGameProps) {
@@ -49,7 +52,10 @@ export function SpellingBeeGame({
     submit,
     advanceToNextWord,
     restart,
-  } = useSpellingBee({ difficulty });
+  } = useSpellingBee({
+    difficulty,
+    practiceWords: practiceWords ?? undefined,
+  });
   const inputRef = useRef<HTMLInputElement>(null);
   const [isFocused, setIsFocused] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -239,6 +245,12 @@ export function SpellingBeeGame({
           <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
             best streak {state.bestStreak}
           </p>
+          {state.practiceWords && (
+            <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-accent">
+              practice mode · {state.practiceWords.length}{" "}
+              {state.practiceWords.length === 1 ? "word" : "words"}
+            </p>
+          )}
         </div>
         <div className="flex items-center gap-6 font-mono text-sm">
           <div>

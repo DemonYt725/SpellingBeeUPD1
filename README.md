@@ -22,13 +22,15 @@ This project uses [`next/font`](https://nextjs.org/docs/app/building-your-applic
 
 ## Supabase setup
 
-Apply the pending SQL files in `supabase/migrations` before deploying profile edits, badge equipment, and verified typing-word counts. Add your site’s `/auth/reset-password` URL to the Supabase Auth redirect allowlist so password reset emails can return to the app.
+Apply the pending SQL files in `supabase/migrations` before deploying profile edits, badge equipment, verified typing-word counts, and owner-managed per-player automatic-ban WPM thresholds. Owner accounts are exempt from automatic bans. Add your site’s `/auth/reset-password` URL to the Supabase Auth redirect allowlist so password reset emails can return to the app.
 
 The profile migration orders existing Supabase Auth accounts by `auth.users.created_at`, using UUID as a deterministic tie-breaker; equal historical timestamps cannot reveal their true signup order. New Auth registrations are serialized and assigned a persistent registration ordinal without changing Auth or profile timestamps. The registration-order ledger keeps an anonymized ordinal tombstone after account deletion, so later accounts cannot move into an earlier OG slot. A separate lifetime counter is initialized after existing badges are reconciled and is never reduced. Reruns preserve the order and quota; they can reconcile or restore only recorded first-100 recipients and cannot award outside those slots. The migration also enforces case-insensitive username uniqueness after checking for existing conflicts.
 
 Historical typing results are retained and are not assigned invented word counts. Their `correct_words_typed` value remains null; new results record the number of words whose final input exactly matches the target. The aggregate stat is not reset by this migration. If the earlier word-count migration was already applied with its former `words_typed = amount` historical backfill, the existing aggregate may include guesses that cannot be distinguished from real counts; this migration preserves it rather than silently rewriting the statistic.
 
 The reserved `Owner` username is case-insensitive. If an existing profile uses a case variant such as `owner` or `OWNER`, rename it before applying the profile migration; the migration aborts rather than silently changing that account.
+
+Dictionary entries that contain slash-separated spellings are shown as one entry, while practice accepts each spelling variant. Players can start practice from one word or select a list of words; practice selections stay in the current browser tab and cycle until the player switches back to the typing test.
 
 ## Learn More
 
