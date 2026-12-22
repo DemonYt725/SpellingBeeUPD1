@@ -24,6 +24,7 @@ import {
   UserRound,
 } from "lucide-react";
 import {
+  Suspense,
   useCallback,
   useEffect,
   useState,
@@ -42,6 +43,26 @@ function formatElapsed(milliseconds: number): string {
   return `${hours}:${minutes.toString().padStart(2, "0")}:${remainingSeconds
     .toString()
     .padStart(2, "0")}`;
+}
+
+function ShopCoinBalance({ account }: { account: Account }) {
+  if (usePathname() !== "/shop") {
+    return null;
+  }
+
+  return (
+    <p
+      aria-live="polite"
+      title={account.coinBalanceError ?? undefined}
+      className={`pr-2 pt-1 font-mono text-[10px] ${
+        account.coinBalance === null ? "text-muted" : "text-amber-300"
+      }`}
+    >
+      {account.coinBalance === null
+        ? "coins unavailable"
+        : `${account.coinBalance.toLocaleString()} coins`}
+    </p>
+  );
 }
 
 function OwnerPanel({
@@ -802,7 +823,6 @@ export function BanBlocker({ account }: { account: Account }) {
 
 export function AccountButton({ account }: { account: Account }) {
   const [open, setOpen] = useState(false);
-  const isShopPage = usePathname() === "/shop";
   const [statsMode, setStatsMode] = useState<"typing" | "spelling">(
     "typing",
   );
@@ -836,21 +856,9 @@ export function AccountButton({ account }: { account: Account }) {
             <UserRound aria-hidden="true" className="size-4 text-accent" />
             <span className="hidden sm:inline">{account.profile.username}</span>
           </Link>
-          {isShopPage && (
-            <p
-              aria-live="polite"
-              title={account.coinBalanceError ?? undefined}
-              className={`pr-2 pt-1 font-mono text-[10px] ${
-                account.coinBalance === null
-                  ? "text-muted"
-                  : "text-amber-300"
-              }`}
-            >
-              {account.coinBalance === null
-                ? "coins unavailable"
-                : `${account.coinBalance.toLocaleString()} coins`}
-            </p>
-          )}
+          <Suspense fallback={null}>
+            <ShopCoinBalance account={account} />
+          </Suspense>
         </div>
         <button
           type="button"
