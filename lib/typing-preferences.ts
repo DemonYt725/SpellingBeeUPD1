@@ -109,6 +109,7 @@ export interface TypingPreferences {
   blindMode: boolean;
   stopOnError: StopOnError;
   deleteOnError: DeleteOnError;
+  allowIncorrectLastWord: boolean;
   fontSize: FontSize;
   fontSizeScaleVersion: 2;
   fontFamily: FontFamily;
@@ -124,6 +125,7 @@ export const DEFAULT_TYPING_PREFERENCES: TypingPreferences = {
   blindMode: false,
   stopOnError: "off",
   deleteOnError: "off",
+  allowIncorrectLastWord: false,
   fontSize: 0.5,
   fontSizeScaleVersion: 2,
   fontFamily: "geist-mono",
@@ -168,6 +170,10 @@ export function parseTypingPreferences(value: string): TypingPreferences {
     validClickSounds.includes(candidate.clickSound)
       ? candidate.clickSound
       : DEFAULT_TYPING_PREFERENCES.clickSound;
+  const allowIncorrectLastWord =
+    candidate.allowIncorrectLastWord === undefined
+      ? DEFAULT_TYPING_PREFERENCES.allowIncorrectLastWord
+      : candidate.allowIncorrectLastWord;
   const validProgressions = ["teleport", "smooth", "notebook"];
   const validQuickRestart = ["off", "esc", "tab", "enter"];
   const validStopOnError = ["off", "word", "letter"];
@@ -208,6 +214,7 @@ export function parseTypingPreferences(value: string): TypingPreferences {
     typeof candidate.blindMode !== "boolean" ||
     !validStopOnError.includes(String(candidate.stopOnError)) ||
     !validDeleteOnError.includes(String(candidate.deleteOnError)) ||
+    typeof allowIncorrectLastWord !== "boolean" ||
     typeof fontSize !== "number" ||
     !Number.isFinite(fontSize) ||
     fontSize < 0.3 ||
@@ -231,6 +238,7 @@ export function parseTypingPreferences(value: string): TypingPreferences {
     blindMode: candidate.blindMode,
     stopOnError: candidate.stopOnError as StopOnError,
     deleteOnError: candidate.deleteOnError as DeleteOnError,
+    allowIncorrectLastWord,
     fontSize,
     fontSizeScaleVersion: 2,
     fontFamily: candidate.fontFamily as FontFamily,

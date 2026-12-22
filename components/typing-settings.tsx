@@ -103,6 +103,11 @@ export function TypingSettings({
       "behavior",
       "Quick restart",
       "Restart the active test with a single key.",
+    ) ||
+    matches(
+      "behavior",
+      "Allow incorrect final word",
+      "End a words test when the final word reaches its target length, even if it contains mistakes. Stop-on-error rules still apply.",
     );
   const showInput =
     matches(
@@ -269,6 +274,30 @@ export function TypingSettings({
                   { value: "esc", label: "Esc" },
                   { value: "tab", label: "Tab" },
                   { value: "enter", label: "Enter" },
+                ]}
+              />
+            </SettingRow>
+          )}
+          {matches(
+            "behavior",
+            "Allow incorrect final word",
+            "End a words test when the final word reaches its target length, even if it contains mistakes. Stop-on-error rules still apply.",
+          ) && (
+            <SettingRow
+              title="Allow incorrect final word"
+              description="End a words test when the final word reaches its target length, even if it contains mistakes. Stop-on-error rules still apply."
+            >
+              <OptionButtons<"off" | "on">
+                value={preferences.allowIncorrectLastWord ? "on" : "off"}
+                onChange={(value) =>
+                  onPreferenceChange(
+                    "allowIncorrectLastWord",
+                    value === "on",
+                  )
+                }
+                options={[
+                  { value: "off", label: "Off" },
+                  { value: "on", label: "On" },
                 ]}
               />
             </SettingRow>

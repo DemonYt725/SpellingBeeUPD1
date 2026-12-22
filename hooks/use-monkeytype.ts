@@ -66,8 +66,8 @@ function calculateWindowWpm(
 
 function configKey(config: GameConfig): string {
   return config.testMode === "time"
-    ? `time:${config.durationSeconds}:${config.stopOnError ?? "off"}:${config.deleteOnError ?? "off"}:${config.blindMode ?? false}`
-    : `words:${config.wordCount}:${config.stopOnError ?? "off"}:${config.deleteOnError ?? "off"}:${config.blindMode ?? false}`;
+    ? `time:${config.durationSeconds}:${config.stopOnError ?? "off"}:${config.deleteOnError ?? "off"}:${config.blindMode ?? false}:${config.allowIncorrectLastWord ?? false}`
+    : `words:${config.wordCount}:${config.stopOnError ?? "off"}:${config.deleteOnError ?? "off"}:${config.blindMode ?? false}:${config.allowIncorrectLastWord ?? false}`;
 }
 
 export function useMonkeytype(config: GameConfig) {

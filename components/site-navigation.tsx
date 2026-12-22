@@ -1,9 +1,13 @@
 "use client";
 
-import { AccountButton, BanBlocker } from "@/components/account-ui";
+import {
+  AccountButton,
+  BanBlocker,
+  ShopCoinBalance,
+} from "@/components/account-ui";
 import { useAccount } from "@/hooks/use-account";
 import Link from "next/link";
-import { useEffect } from "react";
+import { Suspense, useEffect } from "react";
 
 export function SiteNavigation() {
   const account = useAccount();
@@ -72,6 +76,9 @@ export function SiteNavigation() {
           </div>
         </nav>
       </header>
+      <Suspense fallback={null}>
+        <ShopCoinBalance account={account} />
+      </Suspense>
       <BanBlocker account={account} />
     </>
   );

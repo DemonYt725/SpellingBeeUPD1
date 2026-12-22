@@ -36,6 +36,13 @@ export interface TypingResultInput {
 export interface TypingResultSaveResult {
   coinsAwarded: number;
   coinError: string | null;
+  coinBreakdown: {
+    activeSeconds: number;
+    accuracy: number;
+    multiplier: number;
+    baseCoins: number;
+    perfectBonus: number;
+  } | null;
 }
 
 export interface SpellingWordInput {
@@ -417,7 +424,7 @@ export function useAccount() {
   const saveTypingResult = useCallback(
     async (input: TypingResultInput): Promise<TypingResultSaveResult> => {
       if (!session?.user.id) {
-        return { coinsAwarded: 0, coinError: null };
+        return { coinsAwarded: 0, coinError: null, coinBreakdown: null };
       }
 
       const { data: typingResultId, error: rpcError } =
@@ -443,6 +450,7 @@ export function useAccount() {
 
       let coinsAwarded = 0;
       let coinError: string | null = null;
+      let coinBreakdown: TypingResultSaveResult["coinBreakdown"] = null;
       if (input.coinSessionId) {
         try {
           const { data: awarded, error: coinRpcError } =
@@ -456,7 +464,19 @@ export function useAccount() {
             throw coinRpcError;
           }
 
-          coinsAwarded = awarded ?? 0;
+          if (!awarded) {
+            throw new Error("Coin reward response was empty.");
+          }
+
+          const awardResult = awarded;
+          coinsAwarded = awardResult.coins_awarded;
+          coinBreakdown = {
+            activeSeconds: awardResult.active_seconds,
+            accuracy: awardResult.accuracy,
+            multiplier: awardResult.multiplier,
+            baseCoins: awardResult.base_coins,
+            perfectBonus: awardResult.perfect_bonus,
+          };
           window.dispatchEvent(new Event("coin-balance-updated"));
         } catch (caughtError) {
           coinError = formatSupabaseError(caughtError);
@@ -467,7 +487,7 @@ export function useAccount() {
         refreshStats(session.user.id),
         refreshBan(),
       ]);
-      return { coinsAwarded, coinError };
+      return { coinsAwarded, coinError, coinBreakdown };
     },
     [refreshBan, refreshStats, session],
   );

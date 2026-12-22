@@ -324,6 +324,9 @@ export function MonkeytypeResults({
           restart
         </button>
       </div>
+      <p className="mt-2 text-center font-mono text-[10px] text-muted">
+        press Enter to restart
+      </p>
 
       <div className="mt-8">
         <p className="font-mono text-xs uppercase tracking-[0.18em] text-muted">

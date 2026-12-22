@@ -44,12 +44,104 @@ interface MonkeytypeGameProps {
   ) => Promise<TypingResultSaveResult>;
 }
 
+type CoinNotice = {
+  coinsAwarded: number;
+  error: string | null;
+  breakdown: TypingResultSaveResult["coinBreakdown"];
+};
+
 function formatMetric(value: number): string {
   return Number.isFinite(value) ? value.toFixed(1) : "0.0";
 }
 
 function formatCountdown(milliseconds: number): string {
   return (Math.max(0, milliseconds) / 1000).toFixed(1);
+}
+
+function formatCoinMultiplier(value: number): string {
+  return new Intl.NumberFormat(undefined, {
+    maximumFractionDigits: 3,
+  }).format(value);
+}
+
+function CoinRewardToast({
+  notice,
+  onDismiss,
+}: {
+  notice: CoinNotice;
+  onDismiss: () => void;
+}) {
+  const [isExiting, setIsExiting] = useState(false);
+  const breakdown = notice.breakdown;
+  const details = breakdown
+    ? [
+        {
+          label: "active typing",
+          value: `${breakdown.activeSeconds.toFixed(1)}s`,
+        },
+        {
+          label: "accuracy",
+          value: `${breakdown.accuracy.toFixed(1)}%`,
+        },
+        {
+          label: "coin multiplier",
+          value: `×${formatCoinMultiplier(breakdown.multiplier)}`,
+        },
+        {
+          label: "base reward",
+          value: `+${breakdown.baseCoins}`,
+        },
+        ...(breakdown.perfectBonus > 0
+          ? [
+              {
+                label: "perfect accuracy bonus",
+                value: `+${breakdown.perfectBonus}`,
+              },
+            ]
+          : []),
+      ]
+    : [];
+
+  useEffect(() => {
+    const exitDelay =
+      notice.coinsAwarded > 0 ? 450 + details.length * 320 + 900 : 6000;
+    const exitTimer = window.setTimeout(
+      () => setIsExiting(true),
+      exitDelay,
+    );
+    const dismissTimer = window.setTimeout(onDismiss, exitDelay + 350);
+
+    return () => {
+      window.clearTimeout(exitTimer);
+      window.clearTimeout(dismissTimer);
+    };
+  }, [details.length, notice.coinsAwarded, onDismiss]);
+
+  return (
+    <div
+      role="status"
+      className={`coin-reward-toast pointer-events-none fixed right-0 top-20 z-[70] w-64 max-w-[calc(100vw-1rem)] border border-line bg-black/95 px-3 py-2 font-mono text-xs shadow-xl ${
+        isExiting ? "coin-reward-toast-exit" : ""
+      }`}
+    >
+      {notice.coinsAwarded > 0 && (
+        <p className="text-right text-sm font-semibold text-white">
+          +{notice.coinsAwarded} coins
+        </p>
+      )}
+      {details.map((detail, index) => (
+        <div
+          key={detail.label}
+          className="coin-reward-detail mt-1 flex items-center justify-between gap-4 text-white"
+          style={{ animationDelay: `${350 + index * 320}ms` }}
+        >
+          <span className="text-muted">{detail.label}</span>
+          <span className="shrink-0">{detail.value}</span>
+        </div>
+      ))}
+      {notice.error && <p className="text-red-300">{notice.error}</p>}
+    </div>
+  );
 }
 
 export function MonkeytypeGame({
@@ -80,10 +172,8 @@ export function MonkeytypeGame({
   const [isFocused, setIsFocused] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [windowStart, setWindowStart] = useState(0);
-  const [coinNotice, setCoinNotice] = useState<{
-    coinsAwarded: number;
-    error: string | null;
-  } | null>(null);
+  const [coinNotice, setCoinNotice] = useState<CoinNotice | null>(null);
+  const dismissCoinNotice = useCallback(() => setCoinNotice(null), []);
   const coinSessionPromiseRef = useRef<Promise<string | null> | null>(null);
   const activityCountRef = useRef(0);
   const lastSentActivityCountRef = useRef(0);
@@ -136,6 +226,7 @@ export function MonkeytypeGame({
           caughtError instanceof Error
             ? caughtError.message
             : "Unable to start coin tracking for this test.",
+        breakdown: null,
       });
       return null;
     });
@@ -185,6 +276,7 @@ export function MonkeytypeGame({
               caughtError instanceof Error
                 ? caughtError.message
                 : "Unable to record typing activity for coin rewards.",
+            breakdown: null,
           });
         })
         .finally(() => {
@@ -194,15 +286,6 @@ export function MonkeytypeGame({
 
     return () => window.clearInterval(interval);
   }, [onTypingActivity, state.startedAt, state.status]);
-
-  useEffect(() => {
-    if (!coinNotice) {
-      return;
-    }
-
-    const timeout = window.setTimeout(() => setCoinNotice(null), 6000);
-    return () => window.clearTimeout(timeout);
-  }, [coinNotice]);
 
   useEffect(() => {
     if (state.status !== "completed") {
@@ -240,6 +323,7 @@ export function MonkeytypeGame({
           setCoinNotice({
             coinsAwarded: result.coinsAwarded,
             error: result.coinError,
+            breakdown: result.coinBreakdown,
           });
         }
       } catch (caughtError: unknown) {
@@ -402,31 +486,57 @@ export function MonkeytypeGame({
     inputRef.current?.focus({ preventScroll: true });
   };
 
-  const handleRestart = () => {
+  const handleRestart = useCallback(() => {
     setSaveError(null);
     setWindowStart(0);
     resetCoinTracking();
     restart();
     requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
-  };
+  }, [resetCoinTracking, restart]);
+
+  useEffect(() => {
+    if (state.status !== "completed") {
+      return;
+    }
+
+    const handleCompletedEnter = (event: globalThis.KeyboardEvent) => {
+      if (
+        event.key !== "Enter" ||
+        event.repeat ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey ||
+        event.defaultPrevented
+      ) {
+        return;
+      }
+
+      if (
+        event.target instanceof Element &&
+        event.target.closest(
+          "button, a, input, textarea, select, [role='button'], [contenteditable]:not([contenteditable='false'])",
+        )
+      ) {
+        return;
+      }
+
+      event.preventDefault();
+      handleRestart();
+    };
+
+    document.addEventListener("keydown", handleCompletedEnter);
+    return () => document.removeEventListener("keydown", handleCompletedEnter);
+  }, [handleRestart, state.status]);
 
   if (state.status === "completed") {
     return (
       <>
         {coinNotice && (
-          <div
-            role="status"
-            className="fixed right-5 top-20 z-[70] max-w-sm border border-line bg-surface px-4 py-3 text-xs shadow-xl"
-          >
-            {coinNotice.coinsAwarded > 0 && (
-              <p className="font-semibold text-amber-300">
-                +{coinNotice.coinsAwarded} coins earned
-              </p>
-            )}
-            {coinNotice.error && (
-              <p className="text-red-300">{coinNotice.error}</p>
-            )}
-          </div>
+          <CoinRewardToast
+            notice={coinNotice}
+            onDismiss={dismissCoinNotice}
+          />
         )}
         <MonkeytypeResults
           state={state}
@@ -445,19 +555,10 @@ export function MonkeytypeGame({
   return (
     <>
     {coinNotice && (
-      <div
-        role="status"
-        className="fixed right-5 top-20 z-[70] max-w-sm border border-line bg-surface px-4 py-3 text-xs shadow-xl"
-      >
-        {coinNotice.coinsAwarded > 0 && (
-          <p className="font-semibold text-amber-300">
-            +{coinNotice.coinsAwarded} coins earned
-          </p>
-        )}
-        {coinNotice.error && (
-          <p className="text-red-300">{coinNotice.error}</p>
-        )}
-      </div>
+      <CoinRewardToast
+        notice={coinNotice}
+        onDismiss={dismissCoinNotice}
+      />
     )}
     <div
       ref={gameRef}

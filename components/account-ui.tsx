@@ -17,6 +17,7 @@ import type {
 } from "@/lib/supabase/types";
 import {
   Crown,
+  Coins,
   Ellipsis,
   LogOut,
   ShieldBan,
@@ -24,7 +25,6 @@ import {
   UserRound,
 } from "lucide-react";
 import {
-  Suspense,
   useCallback,
   useEffect,
   useState,
@@ -45,23 +45,39 @@ function formatElapsed(milliseconds: number): string {
     .padStart(2, "0")}`;
 }
 
-function ShopCoinBalance({ account }: { account: Account }) {
-  if (usePathname() !== "/shop") {
+export function ShopCoinBalance({ account }: { account: Account }) {
+  if (
+    usePathname() !== "/shop" ||
+    !account.session ||
+    !account.profile
+  ) {
     return null;
   }
 
   return (
-    <p
-      aria-live="polite"
-      title={account.coinBalanceError ?? undefined}
-      className={`pr-2 pt-1 font-mono text-[10px] ${
-        account.coinBalance === null ? "text-muted" : "text-amber-300"
-      }`}
-    >
-      {account.coinBalance === null
-        ? "coins unavailable"
-        : `${account.coinBalance.toLocaleString()} coins`}
-    </p>
+    <div className="mx-auto flex w-full max-w-[1900px] justify-end px-5 pt-3 sm:px-8 lg:px-10">
+      <div
+        aria-live="polite"
+        title={account.coinBalanceError ?? undefined}
+        className="flex h-11 items-center gap-3 border border-line bg-surface px-4 text-xs"
+      >
+        <Coins
+          aria-hidden="true"
+          className={`size-4 ${
+            account.coinBalance === null ? "text-muted" : "text-amber-300"
+          }`}
+        />
+        <span
+          className={`font-mono ${
+            account.coinBalance === null ? "text-muted" : "text-amber-300"
+          }`}
+        >
+          {account.coinBalance === null
+            ? "coins unavailable"
+            : `${account.coinBalance.toLocaleString()} coins`}
+        </span>
+      </div>
+    </div>
   );
 }
 
@@ -856,9 +872,6 @@ export function AccountButton({ account }: { account: Account }) {
             <UserRound aria-hidden="true" className="size-4 text-accent" />
             <span className="hidden sm:inline">{account.profile.username}</span>
           </Link>
-          <Suspense fallback={null}>
-            <ShopCoinBalance account={account} />
-          </Suspense>
         </div>
         <button
           type="button"

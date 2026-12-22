@@ -80,6 +80,20 @@ input:focus-visible {
   animation: caret-pulse 1.2s steps(1) infinite;
 }
 
+.coin-reward-toast {
+  animation: coin-reward-slide-in 360ms cubic-bezier(0.2, 0.8, 0.2, 1)
+    both;
+}
+
+.coin-reward-toast-exit {
+  animation: coin-reward-slide-out 320ms ease-in forwards;
+}
+
+.coin-reward-detail {
+  opacity: 0;
+  animation: coin-reward-fade-in 260ms ease-out forwards;
+}
+
 .word-departing {
   display: inline-block;
   overflow: hidden;
@@ -148,6 +162,33 @@ input:focus-visible {
   46%,
   100% {
     opacity: 0;
+  }
+}
+
+@keyframes coin-reward-slide-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes coin-reward-slide-out {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes coin-reward-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }
 

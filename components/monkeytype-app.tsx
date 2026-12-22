@@ -186,6 +186,7 @@ export function MonkeytypeApp() {
           stopOnError: preferences.stopOnError,
           deleteOnError: preferences.deleteOnError,
           blindMode: preferences.blindMode,
+          allowIncorrectLastWord: preferences.allowIncorrectLastWord,
         }
       : {
           testMode,
@@ -193,6 +194,7 @@ export function MonkeytypeApp() {
           stopOnError: preferences.stopOnError,
           deleteOnError: preferences.deleteOnError,
           blindMode: preferences.blindMode,
+          allowIncorrectLastWord: preferences.allowIncorrectLastWord,
         };
 
   return (
@@ -375,7 +377,7 @@ export function MonkeytypeApp() {
 
         {displayedMode === "typing" ? (
           <MonkeytypeGame
-            key={`${testMode}:${amount}:${preferences.stopOnError}:${preferences.deleteOnError}`}
+            key={`${testMode}:${amount}:${preferences.stopOnError}:${preferences.deleteOnError}:${preferences.allowIncorrectLastWord}`}
             config={config}
             preferences={preferences}
             chatVisible={chatVisible}

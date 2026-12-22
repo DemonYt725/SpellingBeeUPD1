@@ -14,6 +14,7 @@ export type GameConfig =
       stopOnError?: StopOnError;
       deleteOnError?: DeleteOnError;
       blindMode?: boolean;
+      allowIncorrectLastWord?: boolean;
     }
   | {
       testMode: "words";
@@ -21,6 +22,7 @@ export type GameConfig =
       stopOnError?: StopOnError;
       deleteOnError?: DeleteOnError;
       blindMode?: boolean;
+      allowIncorrectLastWord?: boolean;
     };
 
 export interface GameState {
@@ -31,6 +33,7 @@ export interface GameState {
   stopOnError: StopOnError;
   deleteOnError: DeleteOnError;
   blindMode: boolean;
+  allowIncorrectLastWord: boolean;
   blocked: boolean;
   targetWords: readonly string[];
   typedWords: readonly string[];
@@ -153,6 +156,7 @@ export function createInitialState(
     stopOnError: config.stopOnError ?? "off",
     deleteOnError: config.deleteOnError ?? "off",
     blindMode: config.blindMode ?? false,
+    allowIncorrectLastWord: config.allowIncorrectLastWord ?? false,
     blocked: false,
     targetWords,
     typedWords: Array<string>(targetWords.length).fill(""),
@@ -407,7 +411,9 @@ function reduceInput(
   const isFinalWord =
     state.testMode === "words" &&
     state.wordIndex === state.amount - 1 &&
-    currentInput === targetWord;
+    (currentInput === targetWord ||
+      (state.allowIncorrectLastWord &&
+        currentInput.length >= targetWord.length));
 
   if (isFinalWord) {
     const typedWords = [...state.typedWords];

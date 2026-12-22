@@ -25,6 +25,15 @@ export type UserStats = {
 
 export type BadgeCode = "og";
 
+export type CoinRewardRpcResult = {
+  coins_awarded: number;
+  active_seconds: number;
+  accuracy: number;
+  multiplier: number;
+  base_coins: number;
+  perfect_bonus: number;
+};
+
 export type PlayerBadge = {
   user_id: string;
   badge_code: BadgeCode;
@@ -249,7 +258,7 @@ export interface Database {
           p_typing_result_id: string;
           p_activity_count: number;
         };
-        Returns: number;
+        Returns: CoinRewardRpcResult;
       };
       spend_coins: {
         Args: {
