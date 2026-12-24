@@ -37,6 +37,17 @@ html[data-custom-background-color="enabled"] .bg-background {
   box-sizing: border-box;
 }
 
+.youtube-player-viewport {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 200px;
+  height: 200px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+
 html {
   background: var(--background);
   color-scheme: dark;

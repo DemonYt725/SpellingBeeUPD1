@@ -116,6 +116,7 @@ export interface TypingPreferences {
   spellingDifficulty: SpellingDifficulty;
   soundEffectsEnabled: boolean;
   soundVolume: number;
+  backgroundMusicVolume: number;
   clickSound: ClickSound;
 }
 
@@ -132,6 +133,7 @@ export const DEFAULT_TYPING_PREFERENCES: TypingPreferences = {
   spellingDifficulty: "beginner",
   soundEffectsEnabled: true,
   soundVolume: 35,
+  backgroundMusicVolume: 18,
   clickSound: "click",
 };
 
@@ -164,6 +166,10 @@ export function parseTypingPreferences(value: string): TypingPreferences {
     candidate.soundVolume === undefined
       ? DEFAULT_TYPING_PREFERENCES.soundVolume
       : candidate.soundVolume;
+  const backgroundMusicVolume =
+    candidate.backgroundMusicVolume === undefined
+      ? DEFAULT_TYPING_PREFERENCES.backgroundMusicVolume
+      : candidate.backgroundMusicVolume;
   const validClickSounds: readonly string[] = CLICK_SOUNDS;
   const clickSound =
     typeof candidate.clickSound === "string" &&
@@ -227,7 +233,11 @@ export function parseTypingPreferences(value: string): TypingPreferences {
     typeof soundVolume !== "number" ||
     !Number.isFinite(soundVolume) ||
     soundVolume < 0 ||
-    soundVolume > 100
+    soundVolume > 100 ||
+    typeof backgroundMusicVolume !== "number" ||
+    !Number.isFinite(backgroundMusicVolume) ||
+    backgroundMusicVolume < 0 ||
+    backgroundMusicVolume > 100
   ) {
     throw new Error("Invalid typing preferences");
   }
@@ -246,6 +256,7 @@ export function parseTypingPreferences(value: string): TypingPreferences {
       candidate.spellingDifficulty as SpellingDifficulty,
     soundEffectsEnabled,
     soundVolume,
+    backgroundMusicVolume,
     clickSound: clickSound as ClickSound,
   };
 }

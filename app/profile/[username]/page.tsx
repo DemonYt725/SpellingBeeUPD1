@@ -178,7 +178,7 @@ async function ProfileContent({
       {stats ? (
         <div className="mt-10 grid gap-8 md:grid-cols-2">
           <StatGroup
-            title="Typing Test"
+            title="Demon's SB"
             items={[
               ["tests completed", stats.typing_tests_completed.toLocaleString()],
               [

@@ -131,6 +131,10 @@ export function TypingSettings({
     matches("appearance", "Font size", "Change the size of the test words."    );
   const soundChoiceDescription =
     "Choose a click sound. Select any option to preview it.";
+  const musicVolumeDescription =
+    "Set the volume for the persistent YouTube music player.";
+  const musicPlaylistDescription =
+    "Control the YouTube playlist from the compact player in the bottom-right corner.";
   const soundOptions = CLICK_SOUNDS.map((value) => ({
     value,
     label: value.replaceAll("-", " "),
@@ -152,7 +156,22 @@ export function TypingSettings({
       "sound",
       "Volume",
       "Set the volume for all sound effects.",
-    ) || showClickSounds;
+    ) ||
+    matches("sound", "Music volume", musicVolumeDescription) ||
+    matches("sound", "YouTube music playlist", musicPlaylistDescription) ||
+    showClickSounds;
+  const showMusicVolume = matches(
+    "sound",
+    "Music volume",
+    musicVolumeDescription,
+  );
+  const showMusicPlaylist =
+    showMusicVolume ||
+    matches(
+      "sound",
+      "YouTube music playlist",
+      musicPlaylistDescription,
+    );
   const anyResults =
     showBehavior || showInput || showAppearance || showSound;
 
@@ -475,6 +494,45 @@ export function TypingSettings({
                 </output>
               </div>
             </SettingRow>
+          )}
+          {showMusicVolume && (
+            <SettingRow
+              title="Music volume"
+              description={musicVolumeDescription}
+            >
+              <div className="flex items-center gap-4">
+                <input
+                  id="music-volume"
+                  aria-label="Music volume"
+                  type="range"
+                  min="0"
+                  max="100"
+                  step="0.1"
+                  value={preferences.backgroundMusicVolume}
+                  onChange={(event) =>
+                    onPreferenceChange(
+                      "backgroundMusicVolume",
+                      Number(event.target.value),
+                    )
+                  }
+                  className="w-full accent-accent"
+                />
+                <output
+                  htmlFor="music-volume"
+                  className="w-12 text-right font-mono text-xs text-muted"
+                >
+                  {preferences.backgroundMusicVolume.toFixed(1)}%
+                </output>
+              </div>
+            </SettingRow>
+          )}
+          {showMusicPlaylist && (
+            <section className="border-b border-line py-6">
+              <h3 className="font-mono text-xs lowercase text-muted">Music player</h3>
+              <p className="mt-2 text-sm leading-5 text-white">
+                {musicPlaylistDescription}
+              </p>
+            </section>
           )}
           {showClickSounds && (
             <section className="border-b border-line py-6">

@@ -32,6 +32,8 @@ The reserved `Owner` username is case-insensitive. If an existing profile uses a
 
 Dictionary entries that contain slash-separated spellings are shown as one entry, while practice accepts each spelling variant. Players can start practice from one word or select a list of words; practice selections stay in the current browser tab and cycle until the player switches back to the typing test.
 
+The YouTube music player is mounted globally and stays active during in-app navigation. Use its bottom-right controls to play, skip, seek, shuffle, repeat the current track, and adjust volume. Hide the panel with its down-arrow button and bring it back with the compact Music button; playback continues while hidden. The current track and playback position are saved locally and restored after refresh; automatic playback may require a click if the browser blocks autoplay.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

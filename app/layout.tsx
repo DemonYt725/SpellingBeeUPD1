@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { SiteNavigation } from "@/components/site-navigation";
+import { YouTubeMusicPlayerProvider } from "@/components/youtube-music-player";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -14,7 +15,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Typing Test",
+  title: "Demon's SB",
   description: "A focused continuous typing test.",
 };
 
@@ -25,10 +26,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full`}
     >
       <body className="min-h-full">
-        <div className="min-h-screen bg-page-background text-foreground">
+        <YouTubeMusicPlayerProvider>
           <SiteNavigation />
           {children}
-        </div>
+        </YouTubeMusicPlayerProvider>
       </body>
     </html>
   );
