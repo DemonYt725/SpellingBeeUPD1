@@ -15,6 +15,7 @@
 
 @theme inline {
   --color-background: var(--background);
+  --color-page-background: var(--background);
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
   --color-muted-strong: var(--muted-strong);
@@ -26,6 +27,10 @@
   --color-accent-soft: var(--accent-soft);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+}
+
+html[data-custom-background-color="enabled"] .bg-background {
+  background-color: var(--surface);
 }
 
 * {
@@ -56,6 +61,26 @@ input {
 button,
 a {
   outline-offset: 4px;
+}
+
+button:not([style*="background-color"]) {
+  border-color: var(--button-border, var(--line-strong));
+  background-color: var(--button-background, var(--accent-soft));
+  background-image: none;
+  color: var(--foreground) !important;
+  -webkit-text-fill-color: currentColor !important;
+}
+
+button:not([style*="background-color"]):hover:not(:disabled) {
+  border-color: var(--button-border, var(--line-strong));
+  background-color: var(--button-hover, #24517a);
+}
+
+button.category-toggle-button,
+button.category-toggle-button:hover:not(:disabled) {
+  border-color: transparent;
+  background-color: transparent;
+  background-image: none;
 }
 
 button:focus-visible,
@@ -117,6 +142,315 @@ input:focus-visible {
   max-height: 0;
   opacity: 0;
   transform: scaleY(0);
+}
+
+.settings-category-content {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows 300ms ease,
+    opacity 220ms ease;
+}
+
+.settings-category-content-collapsed {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.animated-font-gradient {
+  background-clip: text;
+  background-size: 200% 100%;
+  color: transparent;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: font-gradient-shift 4s linear infinite;
+}
+
+.gradient-text-scope
+  :is(
+    div:not(
+      :has(
+        [style*="background-color"],
+        [style*="background-image"],
+        [class^="bg-"],
+        [class*=" bg-"],
+        button,
+        input,
+        select,
+        textarea,
+        option
+      )
+    ),
+    h1,
+    h2,
+    h3,
+    h4,
+    p,
+    span,
+    a,
+    strong,
+    em,
+    li,
+    output,
+    label,
+    small,
+    td,
+    th
+  ):not([class*="bg-gradient"]):not([style*="background-color"]):not(
+    [style*="background-image"]
+  ):not(
+    :where([style*="background-color"] *, [style*="background-image"] *)
+  ):not(:has(input, select, textarea, option)):not(:where(button *)):not(
+    :has(
+      :is(
+        div,
+        h1,
+        h2,
+        h3,
+        h4,
+        p,
+        span,
+        a,
+        strong,
+        em,
+        li,
+        output,
+        label,
+        small,
+        td,
+        th
+      )
+    )
+  ) {
+  background-image:
+    var(--scope-font-gradient),
+    linear-gradient(transparent, transparent);
+  background-clip: text, border-box;
+  background-size: 200% 100%, auto;
+  color: transparent !important;
+  -webkit-background-clip: text, border-box;
+  -webkit-text-fill-color: transparent;
+  animation: font-gradient-shift 4s linear infinite;
+}
+
+.color-text-scope
+  :is(
+    h1,
+    h2,
+    h3,
+    h4,
+    p,
+    span,
+    a,
+    strong,
+    em,
+    li,
+    output,
+    button,
+    label,
+    small,
+    td,
+    th
+  ):not([class*="bg-"]):not([class*="size-"]):not(
+    [style*="background-color"]
+  ):not([style*="background-image"]) {
+  color: var(--scope-font-color) !important;
+}
+
+html[data-general-font-color="enabled"]
+  body
+  :is(
+    h1,
+    h2,
+    h3,
+    h4,
+    p,
+    span,
+    a,
+    strong,
+    em,
+    li,
+    output,
+    button,
+    label,
+    small,
+    td,
+    th
+  ) {
+  color: var(--general-font-color);
+}
+
+html[data-global-font-color="enabled"]
+  body
+  :is(
+    h1,
+    h2,
+    h3,
+    h4,
+    p,
+    span,
+    a,
+    strong,
+    em,
+    li,
+    output,
+    button,
+    label,
+    small,
+    td,
+    th
+  ) {
+  color: var(--global-font-color);
+}
+
+html[data-general-font-gradient="enabled"]
+  body
+  :is(
+    div:not(
+      :has(
+        [style*="background-color"],
+        [style*="background-image"],
+        [class^="bg-"],
+        [class*=" bg-"],
+        button,
+        input,
+        select,
+        textarea,
+        option
+      )
+    ),
+    h1,
+    h2,
+    h3,
+    h4,
+    p,
+    span,
+    a,
+    strong,
+    em,
+    li,
+    output,
+    label,
+    small,
+    td,
+    th
+  ):not(:has(input, select, textarea, option)):not([class*="bg-gradient"]):not(
+    :where([style*="background-color"] *, [style*="background-image"] *)
+  ):not(
+    :where(.typing-font-scope *)
+  ):not(
+    :where(.spelling-font-scope *)
+  ):not(:where(.social-font-scope *)):not(:where(button *)):not(
+    [style*="background-color"]
+  ):not(
+    [style*="background-image"]
+  ):not(
+    :has(
+      :is(
+        div,
+        h1,
+        h2,
+        h3,
+        h4,
+        p,
+        span,
+        a,
+        strong,
+        em,
+        li,
+        output,
+        label,
+        small,
+        td,
+        th
+      )
+    )
+  ) {
+  background-image:
+    var(--general-font-gradient),
+    linear-gradient(transparent, transparent);
+  background-clip: text, border-box;
+  background-size: 200% 100%, auto;
+  color: transparent !important;
+  -webkit-background-clip: text, border-box;
+  -webkit-text-fill-color: transparent;
+  animation: font-gradient-shift 4s linear infinite;
+}
+
+html[data-background-font-gradient="enabled"] body,
+html[data-background-font-gradient="enabled"] .bg-page-background {
+  background-image: var(--background-font-gradient);
+  background-size: 200% 100%;
+  animation: font-gradient-shift 4s linear infinite;
+}
+
+.gradient-control-button {
+  background-image: none;
+  border-color: var(--gradient-control-border, var(--line-strong));
+  background-color: var(--gradient-control-background, var(--surface-raised));
+  color: var(--foreground) !important;
+}
+
+.gradient-control-button:hover:not(:disabled) {
+  border-color: var(--gradient-control-color, var(--line-strong));
+  background-color: var(
+    --gradient-control-hover-background,
+    var(--surface)
+  );
+}
+
+.gradient-control-button--primary {
+  --gradient-control-background: var(--gradient-ui-1-background, var(--surface-raised));
+  --gradient-control-hover-background: var(--gradient-ui-1-hover, var(--surface));
+  --gradient-control-border: var(--gradient-ui-1-border, var(--line-strong));
+  --gradient-control-color: var(--gradient-ui-1-color, var(--line-strong));
+}
+
+.gradient-control-button--secondary {
+  --gradient-control-background: var(--gradient-ui-2-background, var(--surface-raised));
+  --gradient-control-hover-background: var(--gradient-ui-2-hover, var(--surface));
+  --gradient-control-border: var(--gradient-ui-2-border, var(--line-strong));
+  --gradient-control-color: var(--gradient-ui-2-color, var(--line-strong));
+}
+
+.gradient-control-button--tertiary {
+  --gradient-control-background: var(--gradient-ui-3-background, var(--surface-raised));
+  --gradient-control-hover-background: var(--gradient-ui-3-hover, var(--surface));
+  --gradient-control-border: var(--gradient-ui-3-border, var(--line-strong));
+  --gradient-control-color: var(--gradient-ui-3-color, var(--line-strong));
+}
+
+.gradient-ui-panel {
+  border-color: var(--gradient-ui-1-border, var(--line));
+  background-color: var(--gradient-ui-1-background, var(--surface));
+}
+
+.gradient-ui-slot {
+  border-color: var(--gradient-ui-2-border, var(--line));
+  background-color: var(--gradient-ui-2-background, var(--background));
+}
+
+.gradient-control-select {
+  border-color: var(--gradient-ui-2-border, var(--line));
+  background-color: var(--gradient-ui-2-background, var(--surface));
+  color: var(--foreground) !important;
+  -webkit-text-fill-color: currentColor !important;
+}
+
+html[data-general-font-gradient="enabled"]
+  :is(input, select, textarea, option),
+.gradient-text-scope :is(input, select, textarea, option) {
+  background-image: none;
+  background-clip: border-box;
+  color: var(--foreground) !important;
+  -webkit-background-clip: border-box;
+  -webkit-text-fill-color: currentColor !important;
+}
+
+.crate-roll-track {
+  animation: crate-roll-track 5.5s both;
 }
 
 .chat-resize-handle {
@@ -189,6 +523,33 @@ input:focus-visible {
   }
   to {
     opacity: 1;
+  }
+}
+
+@keyframes crate-roll-track {
+  0% {
+    transform: translateX(0);
+    animation-timing-function: cubic-bezier(0.42, 0, 0.8, 0.2);
+  }
+  12% {
+    transform: translateX(calc(var(--roll-distance) * -0.035));
+    animation-timing-function: linear;
+  }
+  42% {
+    transform: translateX(calc(var(--roll-distance) * -0.52));
+    animation-timing-function: cubic-bezier(0.1, 0.8, 0.15, 1);
+  }
+  100% {
+    transform: translateX(calc(var(--roll-distance) * -1));
+  }
+}
+
+@keyframes font-gradient-shift {
+  from {
+    background-position: 0% 50%;
+  }
+  to {
+    background-position: 100% 50%;
   }
 }
 

@@ -5,7 +5,19 @@ import type {
   GameStats,
   SpeedSample,
 } from "@/lib/monkeytype/game";
+import { useFontApplications } from "@/hooks/use-font-applications";
+import { useColorApplications } from "@/hooks/use-color-applications";
+import { useGradientSettings } from "@/hooks/use-gradient-settings";
+import { getAppliedColor } from "@/lib/color-applications";
+import { getAppliedFont } from "@/lib/font-applications";
+import { getFontFamilyStack } from "@/lib/typing-preferences";
+import {
+  getFontColor,
+  getGradientCss,
+  getGradientForScope,
+} from "@/lib/visual-upgrades";
 import { RotateCcw } from "lucide-react";
+import type { CSSProperties } from "react";
 
 interface MonkeytypeResultsProps {
   state: GameState;
@@ -40,6 +52,20 @@ export function MonkeytypeResults({
   onRestart,
   chatVisible,
 }: MonkeytypeResultsProps) {
+  const { applications: colorApplications } = useColorApplications();
+  const { applications } = useFontApplications();
+  const { settings: gradientSettings } = useGradientSettings();
+  const socialFont = applications.all ?? applications.social;
+  const historyFontStack = socialFont
+    ? getFontFamilyStack(getAppliedFont(applications, "social"))
+    : undefined;
+  const socialGradient = getGradientForScope(gradientSettings, "social");
+  const socialColorCode = socialGradient
+    ? null
+    : getAppliedColor(colorApplications, "social");
+  const socialColor = socialColorCode
+    ? getFontColor(socialColorCode)?.hex
+    : undefined;
   const historyLength =
     state.testMode === "words"
       ? state.amount
@@ -123,9 +149,39 @@ export function MonkeytypeResults({
 
   return (
     <div
-      className={`mx-auto flex min-h-[calc(100svh-18rem)] w-full max-w-[1900px] flex-col justify-center ${
+      className={`social-font-scope mx-auto flex min-h-[calc(100svh-18rem)] w-full max-w-[1900px] flex-col justify-center ${
+        socialGradient
+          ? "gradient-text-scope"
+          : socialColor
+            ? "color-text-scope"
+            : ""
+      } ${
         chatVisible ? "max-lg:pt-[360px] lg:pl-[360px]" : ""
       }`}
+      style={
+        historyFontStack || socialGradient || socialColor
+          ? ({
+              ...(historyFontStack
+                ? {
+                    fontFamily: historyFontStack,
+                    "--font-mono": historyFontStack,
+                  }
+                : {}),
+              ...(socialGradient
+                ? {
+                    "--scope-font-gradient": getGradientCss(
+                      socialGradient.colors,
+                    ),
+                  }
+                : {}),
+              ...(socialColor
+                ? {
+                    "--scope-font-color": socialColor,
+                  }
+                : {}),
+            } as CSSProperties & { "--font-mono": string })
+          : undefined
+      }
     >
       {saveError && (
         <p role="alert" className="mb-4 text-sm text-red-400">

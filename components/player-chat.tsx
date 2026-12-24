@@ -1,10 +1,21 @@
 "use client";
 
 import { useChat } from "@/hooks/use-chat";
+import { useColorApplications } from "@/hooks/use-color-applications";
+import { useFontApplications } from "@/hooks/use-font-applications";
+import { useGradientSettings } from "@/hooks/use-gradient-settings";
 import Link from "next/link";
 import { PlayerBadgeLabel } from "@/components/player-badge-label";
 import { playNotificationSound } from "@/lib/sound-effects";
 import type { BadgeCode, ChatMessage } from "@/lib/supabase/types";
+import { getAppliedColor } from "@/lib/color-applications";
+import { getAppliedFont } from "@/lib/font-applications";
+import { getFontFamilyStack } from "@/lib/typing-preferences";
+import {
+  getFontColor,
+  getGradientCss,
+  getGradientForScope,
+} from "@/lib/visual-upgrades";
 import { EyeOff, History, MessageCircle } from "lucide-react";
 import {
   useEffect,
@@ -12,6 +23,7 @@ import {
   useState,
   type FormEvent,
   type PointerEvent as ReactPointerEvent,
+  type CSSProperties,
 } from "react";
 
 interface PlayerChatProps {
@@ -133,6 +145,20 @@ export function PlayerChat({
   soundEnabled,
   soundVolume,
 }: PlayerChatProps) {
+  const { applications: colorApplications } = useColorApplications();
+  const { applications } = useFontApplications();
+  const { settings: gradientSettings } = useGradientSettings();
+  const socialFont = applications.all ?? applications.social;
+  const chatFontStack = socialFont
+    ? getFontFamilyStack(getAppliedFont(applications, "social"))
+    : undefined;
+  const socialGradient = getGradientForScope(gradientSettings, "social");
+  const socialColorCode = socialGradient
+    ? null
+    : getAppliedColor(colorApplications, "social");
+  const socialColor = socialColorCode
+    ? getFontColor(socialColorCode)?.hex
+    : undefined;
   const [view, setView] = useState<"history" | "global">("history");
   const [hidden, setHidden] = useState(false);
   const [draft, setDraft] = useState("");
@@ -292,9 +318,39 @@ export function PlayerChat({
     <>
       <aside
       aria-label="Player chat"
-      className={`fixed left-5 top-20 z-30 w-[calc(100vw-40px)] max-w-[340px] border border-line bg-surface shadow-2xl transition-[opacity,transform] duration-300 ${
+      className={`social-font-scope fixed left-5 top-20 z-30 w-[calc(100vw-40px)] max-w-[340px] border border-line bg-surface shadow-2xl transition-[opacity,transform] duration-300 ${
+        socialGradient
+          ? "gradient-text-scope"
+          : socialColor
+            ? "color-text-scope"
+            : ""
+      } ${
         hidden ? "chat-panel-hidden" : ""
       }`}
+      style={
+        chatFontStack || socialGradient || socialColor
+          ? ({
+              ...(chatFontStack
+                ? {
+                    fontFamily: chatFontStack,
+                    "--font-mono": chatFontStack,
+                  }
+                : {}),
+              ...(socialGradient
+                ? {
+                    "--scope-font-gradient": getGradientCss(
+                      socialGradient.colors,
+                    ),
+                  }
+                : {}),
+              ...(socialColor
+                ? {
+                    "--scope-font-color": socialColor,
+                  }
+                : {}),
+            } as CSSProperties & { "--font-mono": string })
+          : undefined
+      }
     >
       <div className="grid grid-cols-3 gap-px bg-line">
         <button

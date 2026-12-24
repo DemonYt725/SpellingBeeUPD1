@@ -13,7 +13,6 @@ import { useState } from "react";
 import { playButtonSound } from "@/lib/sound-effects";
 import {
   CLICK_SOUNDS,
-  FONT_FAMILY_OPTIONS,
   type DeleteOnError,
   type QuickRestart,
   type StopOnError,
@@ -86,6 +85,9 @@ export function TypingSettings({
   onPreferenceChange,
 }: TypingSettingsProps) {
   const [search, setSearch] = useState("");
+  const [collapsedCategories, setCollapsedCategories] = useState<
+    ReadonlySet<SettingsCategory>
+  >(() => new Set());
   const query = search.trim().toLowerCase();
   const matches = (category: string, title: string, description: string) =>
     !query ||
@@ -120,22 +122,13 @@ export function TypingSettings({
       "Delete on error",
       "Choose how Backspace handles an incorrect character or word.",
     );
-  const fontFamilyDescription = "Choose the typeface used by the test.";
-  const visibleFontOptions = FONT_FAMILY_OPTIONS.filter(
-    ({ value, label }) =>
-      !query ||
-      matches("appearance", "Font family", fontFamilyDescription) ||
-      `${value} ${label}`.toLowerCase().includes(query),
-  );
-  const showFontFamilies = visibleFontOptions.length > 0;
   const showAppearance =
     matches(
       "appearance",
       "Blind mode",
       "Hide incorrect-character highlighting while preserving accuracy statistics.",
     ) ||
-    matches("appearance", "Font size", "Change the size of the test words.") ||
-    showFontFamilies;
+    matches("appearance", "Font size", "Change the size of the test words."    );
   const soundChoiceDescription =
     "Choose a click sound. Select any option to preview it.";
   const soundOptions = CLICK_SOUNDS.map((value) => ({
@@ -176,12 +169,68 @@ export function TypingSettings({
 
   const scrollToCategory = (category: SettingsCategory) => {
     setSearch("");
+    setCollapsedCategories((current) => {
+      const next = new Set(current);
+      next.delete(category);
+      return next;
+    });
     window.requestAnimationFrame(() => {
       document
         .getElementById(`settings-${category}`)
         ?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
   };
+
+  const toggleCategory = (category: SettingsCategory) => {
+    setCollapsedCategories((current) => {
+      const next = new Set(current);
+      if (next.has(category)) {
+        next.delete(category);
+      } else {
+        next.add(category);
+      }
+      return next;
+    });
+  };
+
+  const categoryHeader = (category: SettingsCategory, label: string) => {
+    const expanded = !collapsedCategories.has(category);
+    return (
+      <button
+        type="button"
+        aria-expanded={expanded}
+        aria-controls={`settings-${category}-content`}
+        onClick={() => toggleCategory(category)}
+        className="category-toggle-button flex items-center gap-3 text-left text-4xl font-medium lowercase text-white sm:text-5xl"
+      >
+        <ChevronDown
+          aria-hidden="true"
+          className={`size-8 text-muted transition-transform duration-300 ${
+            expanded ? "" : "-rotate-90"
+          }`}
+        />
+        {label}
+      </button>
+    );
+  };
+
+  const categoryContent = (
+    category: SettingsCategory,
+    children: ReactNode,
+  ) => (
+    <div
+      id={`settings-${category}-content`}
+      aria-hidden={collapsedCategories.has(category)}
+      inert={collapsedCategories.has(category)}
+      className={`settings-category-content ${
+        collapsedCategories.has(category)
+          ? "settings-category-content-collapsed"
+          : ""
+      }`}
+    >
+      <div className="min-h-0 overflow-hidden">{children}</div>
+    </div>
+  );
 
   return (
     <main className="mx-auto w-full max-w-[1600px] px-5 pb-16 pt-8 sm:px-8 sm:pt-10">
@@ -228,13 +277,11 @@ export function TypingSettings({
           aria-labelledby="settings-behavior-title"
           className="scroll-mt-24 pt-10"
         >
-          <h2
-            id="settings-behavior-title"
-            className="flex items-center gap-3 text-4xl font-medium lowercase text-white sm:text-5xl"
-          >
-            <ChevronDown aria-hidden="true" className="size-8 text-muted" />
-            behavior
+          <h2 id="settings-behavior-title">
+            {categoryHeader("behavior", "behavior")}
           </h2>
+          {categoryContent("behavior", (
+            <>
           {matches(
             "behavior",
             "Word progression",
@@ -302,6 +349,8 @@ export function TypingSettings({
               />
             </SettingRow>
           )}
+            </>
+          ))}
         </section>
       )}
 
@@ -311,13 +360,11 @@ export function TypingSettings({
           aria-labelledby="settings-input-title"
           className="scroll-mt-24 pt-10"
         >
-          <h2
-            id="settings-input-title"
-            className="flex items-center gap-3 text-4xl font-medium lowercase text-white sm:text-5xl"
-          >
-            <ChevronDown aria-hidden="true" className="size-8 text-muted" />
-            input
+          <h2 id="settings-input-title">
+            {categoryHeader("input", "input")}
           </h2>
+          {categoryContent("input", (
+            <>
           {matches(
             "input",
             "Stop on error",
@@ -360,6 +407,8 @@ export function TypingSettings({
               />
             </SettingRow>
           )}
+            </>
+          ))}
         </section>
       )}
 
@@ -369,13 +418,11 @@ export function TypingSettings({
           aria-labelledby="settings-sound-title"
           className="scroll-mt-24 pt-10"
         >
-          <h2
-            id="settings-sound-title"
-            className="flex items-center gap-3 text-4xl font-medium lowercase text-white sm:text-5xl"
-          >
-            <ChevronDown aria-hidden="true" className="size-8 text-muted" />
-            sound
+          <h2 id="settings-sound-title">
+            {categoryHeader("sound", "sound")}
           </h2>
+          {categoryContent("sound", (
+            <>
           {matches(
             "sound",
             "Sound effects",
@@ -468,6 +515,8 @@ export function TypingSettings({
               </div>
             </section>
           )}
+            </>
+          ))}
         </section>
       )}
 
@@ -477,13 +526,11 @@ export function TypingSettings({
           aria-labelledby="settings-appearance-title"
           className="scroll-mt-24 pt-10"
         >
-          <h2
-            id="settings-appearance-title"
-            className="flex items-center gap-3 text-4xl font-medium lowercase text-white sm:text-5xl"
-          >
-            <ChevronDown aria-hidden="true" className="size-8 text-muted" />
-            appearance
+          <h2 id="settings-appearance-title">
+            {categoryHeader("appearance", "appearance")}
           </h2>
+          {categoryContent("appearance", (
+            <>
           {matches(
             "appearance",
             "Blind mode",
@@ -540,37 +587,8 @@ export function TypingSettings({
               </div>
             </SettingRow>
           )}
-          {showFontFamilies && (
-            <section className="border-b border-line py-6">
-              <h3 className="font-mono text-xs lowercase text-muted">
-                Font family
-              </h3>
-              <p className="mt-2 text-sm leading-5 text-white">
-                Choose the typeface used by the test.
-              </p>
-              <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-                {visibleFontOptions.map(({ value, label, stack }) => (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={preferences.fontFamily === value}
-                    aria-label={`Select ${label} font`}
-                    onClick={() =>
-                      onPreferenceChange("fontFamily", value)
-                    }
-                    className={`min-h-10 rounded-md px-3 text-xs transition-colors ${
-                      preferences.fontFamily === value
-                        ? "bg-foreground text-background"
-                        : "bg-surface-raised text-muted hover:text-white"
-                    }`}
-                    style={{ fontFamily: stack }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </section>
-          )}
+            </>
+          ))}
         </section>
       )}
     </main>

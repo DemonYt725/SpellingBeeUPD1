@@ -11,6 +11,7 @@ import type {
   UserStats,
   WorldRecordLeaderboardEntry,
 } from "@/lib/supabase/types";
+import type { VisualUpgradeCode } from "@/lib/visual-upgrades";
 import type { Session } from "@supabase/supabase-js";
 import {
   useCallback,
@@ -42,6 +43,7 @@ export interface TypingResultSaveResult {
     multiplier: number;
     baseCoins: number;
     perfectBonus: number;
+    dailyBonus: number;
   } | null;
 }
 
@@ -59,6 +61,14 @@ export interface SpellingWordResult {
   word: string;
   reason: string | null;
   world_record_claimed: boolean;
+  coins_awarded: number;
+  base_coins: number;
+  word_length: number;
+  letter_coins: number;
+  speed_bonus_coins: number;
+  completion_bonus: number;
+  reward_limited: boolean;
+  daily_bonus: number;
 }
 
 function formatSupabaseError(error: unknown): string {
@@ -377,6 +387,93 @@ export function useAccount() {
     }
   }, []);
 
+  const buyFontCrate = useCallback(async () => {
+    if (!session?.user.id) {
+      throw new Error("Authentication required");
+    }
+
+    const { data, error: purchaseError } = await supabase
+      .schema("public")
+      .rpc("buy_font_crate");
+
+    if (purchaseError) {
+      throw purchaseError;
+    }
+    if (!data) {
+      throw new Error("The font crate purchase returned no reward.");
+    }
+
+    window.dispatchEvent(new Event("coin-balance-updated"));
+    window.dispatchEvent(new Event("font-inventory-updated"));
+    return data;
+  }, [session]);
+
+  const buyColorCrate = useCallback(async () => {
+    if (!session?.user.id) {
+      throw new Error("Authentication required");
+    }
+
+    const { data, error: purchaseError } = await supabase
+      .schema("public")
+      .rpc("buy_color_crate");
+
+    if (purchaseError) {
+      throw purchaseError;
+    }
+    if (!data) {
+      throw new Error("The color crate purchase returned no reward.");
+    }
+
+    window.dispatchEvent(new Event("coin-balance-updated"));
+    window.dispatchEvent(new Event("visual-inventory-updated"));
+    return data;
+  }, [session]);
+
+  const claimChristmasBundle = useCallback(async () => {
+    if (!session?.user.id) {
+      throw new Error("Authentication required");
+    }
+
+    const { data, error: claimError } = await supabase
+      .schema("public")
+      .rpc("claim_christmas_bundle");
+
+    if (claimError) {
+      throw claimError;
+    }
+    if (!data) {
+      throw new Error("The Christmas bundle claim returned no result.");
+    }
+
+    window.dispatchEvent(new Event("font-inventory-updated"));
+    window.dispatchEvent(new Event("visual-inventory-updated"));
+    return data;
+  }, [session]);
+
+  const buyVisualUpgrade = useCallback(
+    async (upgradeCode: VisualUpgradeCode) => {
+      if (!session?.user.id) {
+        throw new Error("Authentication required");
+      }
+
+      const { data, error: purchaseError } = await supabase
+        .schema("public")
+        .rpc("buy_visual_upgrade", { p_upgrade_code: upgradeCode });
+
+      if (purchaseError) {
+        throw purchaseError;
+      }
+      if (!data) {
+        throw new Error("The visual upgrade purchase returned no upgrade.");
+      }
+
+      window.dispatchEvent(new Event("coin-balance-updated"));
+      window.dispatchEvent(new Event("visual-inventory-updated"));
+      return data;
+    },
+    [session],
+  );
+
   const startCoinTypingSession = useCallback(
     async (testMode: TypingResultInput["testMode"], amount: number) => {
       if (!session?.user.id) {
@@ -476,6 +573,7 @@ export function useAccount() {
             multiplier: awardResult.multiplier,
             baseCoins: awardResult.base_coins,
             perfectBonus: awardResult.perfect_bonus,
+            dailyBonus: awardResult.daily_bonus,
           };
           window.dispatchEvent(new Event("coin-balance-updated"));
         } catch (caughtError) {
@@ -536,6 +634,28 @@ export function useAccount() {
 
     return data as boolean;
   }, []);
+
+  const grantCoins = useCallback(
+    async (username: string, amount: 250 | 500 | 1000 | 2500) => {
+      const { data, error: rpcError } = await supabase
+        .schema("public")
+        .rpc("admin_grant_coins", {
+          p_username: username,
+          p_amount: amount,
+        });
+
+      if (rpcError) {
+        throw rpcError;
+      }
+
+      if (data) {
+        window.dispatchEvent(new Event("coin-balance-updated"));
+      }
+
+      return data;
+    },
+    [],
+  );
 
   const getAutoBanThresholdOverrides = useCallback(
     async (): Promise<AutoBanThresholdOverride[]> => {
@@ -641,6 +761,7 @@ export function useAccount() {
         throw rpcError;
       }
 
+      window.dispatchEvent(new Event("coin-balance-updated"));
       await refreshStats(session.user.id);
       await refreshBan();
       if (data.banned) {
@@ -668,12 +789,17 @@ export function useAccount() {
     updateUsername,
     requestPasswordReset,
     equipBadge,
+    buyFontCrate,
+    buyColorCrate,
+    claimChristmasBundle,
+    buyVisualUpgrade,
     startCoinTypingSession,
     recordCoinTypingActivity,
     saveTypingResult,
     saveSpellingWord,
     getBannedPlayers,
     banPlayer,
+    grantCoins,
     unbanPlayer,
     getAutoBanThresholdOverrides,
     setAutoBanThreshold,

@@ -2,6 +2,9 @@
 
 import { MonkeytypeResults } from "@/components/monkeytype-results";
 import { useMonkeytype } from "@/hooks/use-monkeytype";
+import { useColorApplications } from "@/hooks/use-color-applications";
+import { useFontApplications } from "@/hooks/use-font-applications";
+import { useGradientSettings } from "@/hooks/use-gradient-settings";
 import { useRestartOnInterruption } from "@/hooks/use-restart-on-interruption";
 import type {
   TypingResultInput,
@@ -16,6 +19,13 @@ import {
   getFontFamilyStack,
   type TypingPreferences,
 } from "@/lib/typing-preferences";
+import { getAppliedFont } from "@/lib/font-applications";
+import { getAppliedColor } from "@/lib/color-applications";
+import {
+  getFontColor,
+  getGradientCss,
+  getGradientForScope,
+} from "@/lib/visual-upgrades";
 import { RotateCcw } from "lucide-react";
 import {
   useEffect,
@@ -24,6 +34,7 @@ import {
   useState,
   type KeyboardEvent,
   type MouseEvent as ReactMouseEvent,
+  type CSSProperties,
 } from "react";
 
 interface MonkeytypeGameProps {
@@ -99,6 +110,14 @@ function CoinRewardToast({
               },
             ]
           : []),
+        ...(breakdown.dailyBonus > 0
+            ? [
+                {
+                  label: "first test of the day",
+                  value: `+${breakdown.dailyBonus}`,
+                },
+              ]
+            : []),
       ]
     : [];
 
@@ -153,6 +172,24 @@ export function MonkeytypeGame({
   onTypingActivity,
   onTypingComplete,
 }: MonkeytypeGameProps) {
+  const { applications: colorApplications } = useColorApplications();
+  const { applications } = useFontApplications();
+  const { settings: gradientSettings } = useGradientSettings();
+  const activeFont = getAppliedFont(
+    applications,
+    "typing",
+    preferences.fontFamily,
+  );
+  const activeGradient = getGradientForScope(
+    gradientSettings,
+    "typing",
+  );
+  const solidColorCode = activeGradient
+    ? null
+    : getAppliedColor(colorApplications, "typing");
+  const solidColor = solidColorCode
+    ? getFontColor(solidColorCode)?.hex
+    : undefined;
   const {
     state,
     stats,
@@ -409,7 +446,7 @@ export function MonkeytypeGame({
     observer.observe(container);
     return () => observer.disconnect();
   }, [
-    preferences.fontFamily,
+    activeFont,
     preferences.fontSize,
     state.wordIndex,
     windowStart,
@@ -562,9 +599,28 @@ export function MonkeytypeGame({
     )}
     <div
       ref={gameRef}
-      className="mx-auto w-full max-w-5xl"
+      className={`typing-font-scope mx-auto w-full max-w-5xl ${
+        activeGradient
+          ? "gradient-text-scope"
+          : solidColor
+            ? "color-text-scope"
+            : ""
+      }`}
       onClick={handleBoardClick}
       aria-label="Typing Test continuous typing challenge"
+      style={
+        activeGradient
+          ? ({
+              "--scope-font-gradient": getGradientCss(
+                activeGradient.colors,
+              ),
+            } as CSSProperties & { "--scope-font-gradient": string })
+          : solidColor
+            ? ({
+                "--scope-font-color": solidColor,
+              } as CSSProperties & { "--scope-font-color": string })
+            : undefined
+      }
     >
       <input
         ref={inputRef}
@@ -631,7 +687,7 @@ export function MonkeytypeGame({
         className="relative h-[5.25em] overflow-hidden pr-3"
         aria-label="Continuous typing text"
         style={{
-          fontFamily: getFontFamilyStack(preferences.fontFamily),
+          fontFamily: getFontFamilyStack(activeFont),
           fontSize: `clamp(${24 * (preferences.fontSize / 0.5)}px, ${3.75 * (preferences.fontSize / 0.5)}vw, ${30 * (preferences.fontSize / 0.5)}px)`,
         }}
       >

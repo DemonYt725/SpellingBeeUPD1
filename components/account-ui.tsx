@@ -33,6 +33,22 @@ import {
 import { createPortal } from "react-dom";
 
 type Account = ReturnType<typeof useAccount>;
+type CoinGrantAmount = 250 | 500 | 1000 | 2500;
+
+function parseCoinGrantAmount(value: string): CoinGrantAmount | null {
+  switch (value) {
+    case "250":
+      return 250;
+    case "500":
+      return 500;
+    case "1000":
+      return 1000;
+    case "2500":
+      return 2500;
+    default:
+      return null;
+  }
+}
 
 function formatElapsed(milliseconds: number): string {
   const seconds = Math.round(Math.max(0, milliseconds) / 1000);
@@ -100,6 +116,12 @@ function OwnerPanel({
   const [thresholdError, setThresholdError] = useState<string | null>(null);
   const [banUsername, setBanUsername] = useState("");
   const [banSubmitting, setBanSubmitting] = useState(false);
+  const [coinGrantUsername, setCoinGrantUsername] = useState("");
+  const [coinGrantAmount, setCoinGrantAmount] =
+    useState<CoinGrantAmount>(250);
+  const [coinGrantSubmitting, setCoinGrantSubmitting] = useState(false);
+  const [coinGrantError, setCoinGrantError] = useState<string | null>(null);
+  const [coinGrantSuccess, setCoinGrantSuccess] = useState<string | null>(null);
   const [thresholdUsername, setThresholdUsername] = useState("");
   const [thresholdWpm, setThresholdWpm] = useState("400");
   const [thresholdSubmitting, setThresholdSubmitting] = useState(false);
@@ -185,6 +207,34 @@ function OwnerPanel({
       );
     } finally {
       setBanSubmitting(false);
+    }
+  };
+
+  const handleCoinGrant = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setCoinGrantError(null);
+    setCoinGrantSuccess(null);
+    setCoinGrantSubmitting(true);
+
+    const amount = coinGrantAmount;
+    try {
+      const granted = await account.grantCoins(coinGrantUsername, amount);
+      if (!granted) {
+        throw new Error("No player has that exact username.");
+      }
+
+      setCoinGrantSuccess(
+        `Granted ${amount.toLocaleString()} coins to ${coinGrantUsername}.`,
+      );
+      setCoinGrantUsername("");
+    } catch (caughtError) {
+      setCoinGrantError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "Unable to grant coins to this player.",
+      );
+    } finally {
+      setCoinGrantSubmitting(false);
     }
   };
 
@@ -407,6 +457,67 @@ function OwnerPanel({
                 No player-specific thresholds.
               </p>
             ) : null}
+
+            <p className="mt-6 font-mono text-[10px] uppercase tracking-[0.18em] text-yellow-300">
+              Grant coins
+            </p>
+            <form
+              onSubmit={handleCoinGrant}
+              className="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_8rem_auto]"
+            >
+              <label className="min-w-0">
+                <span className="sr-only">Exact username to grant coins to</span>
+                <input
+                  type="text"
+                  value={coinGrantUsername}
+                  onChange={(event) => setCoinGrantUsername(event.target.value)}
+                  autoComplete="off"
+                  placeholder="Type the exact username"
+                  className="h-10 w-full border border-line bg-background px-3 text-xs text-white outline-none focus:border-yellow-300"
+                />
+              </label>
+              <label>
+                <span className="sr-only">Coin grant amount</span>
+                <select
+                  value={coinGrantAmount}
+                  onChange={(event) => {
+                    const amount = parseCoinGrantAmount(event.target.value);
+                    if (amount !== null) {
+                      setCoinGrantAmount(amount);
+                    }
+                  }}
+                  className="h-10 w-full border border-line bg-background px-3 text-xs text-white outline-none focus:border-yellow-300"
+                >
+                  {[250, 500, 1000, 2500].map((amount) => (
+                    <option key={amount} value={amount}>
+                      {amount.toLocaleString()} coins
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="submit"
+                disabled={
+                  coinGrantSubmitting ||
+                  !coinGrantUsername ||
+                  coinGrantUsername.trim() !== coinGrantUsername
+                }
+                className="h-10 border border-yellow-400/40 px-4 text-xs text-yellow-300 disabled:opacity-40"
+              >
+                {coinGrantSubmitting ? "Granting..." : "Grant coins"}
+              </button>
+            </form>
+
+            {coinGrantError && (
+              <p role="alert" className="mt-3 text-xs text-red-400">
+                {coinGrantError}
+              </p>
+            )}
+            {coinGrantSuccess && (
+              <p role="status" className="mt-3 text-xs text-emerald-300">
+                {coinGrantSuccess}
+              </p>
+            )}
 
             <p className="mt-6 font-mono text-[10px] uppercase tracking-[0.18em] text-yellow-300">
               Banned players

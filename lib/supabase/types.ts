@@ -32,6 +32,7 @@ export type CoinRewardRpcResult = {
   multiplier: number;
   base_coins: number;
   perfect_bonus: number;
+  daily_bonus: number;
 };
 
 export type PlayerBadge = {
@@ -115,9 +116,81 @@ export type CoinTransaction = {
   created_at: string;
 };
 
+export type PlayerFontInventoryItem = {
+  id: string;
+  user_id: string;
+  font_code: string;
+  acquired_at: string;
+};
+
+export type PlayerColorInventoryItem = {
+  id: string;
+  user_id: string;
+  color_code: string;
+  acquired_at: string;
+};
+
+export type PlayerVisualUpgrades = {
+  user_id: string;
+  font_gradients: boolean;
+  gradient_slot_bonus: number;
+  loadout_slots: number;
+  updated_at: string;
+};
+
+export type PlayerEventBundleClaim = {
+  user_id: string;
+  bundle_code: string;
+  claimed_at: string;
+};
+
 export interface Database {
   public: {
     Tables: {
+      player_color_inventory: {
+        Row: PlayerColorInventoryItem;
+        Insert: {
+          id?: string;
+          user_id: string;
+          color_code: string;
+          acquired_at?: string;
+        };
+        Update: Partial<PlayerColorInventoryItem>;
+        Relationships: [];
+      };
+      player_visual_upgrades: {
+        Row: PlayerVisualUpgrades;
+        Insert: {
+          user_id: string;
+          font_gradients?: boolean;
+          gradient_slot_bonus?: number;
+          loadout_slots?: number;
+          updated_at?: string;
+        };
+        Update: Partial<PlayerVisualUpgrades>;
+        Relationships: [];
+      };
+      player_font_inventory: {
+        Row: PlayerFontInventoryItem;
+        Insert: {
+          id?: string;
+          user_id: string;
+          font_code: string;
+          acquired_at?: string;
+        };
+        Update: Partial<PlayerFontInventoryItem>;
+        Relationships: [];
+      };
+      player_event_bundle_claims: {
+        Row: PlayerEventBundleClaim;
+        Insert: {
+          user_id: string;
+          bundle_code: string;
+          claimed_at?: string;
+        };
+        Update: Partial<PlayerEventBundleClaim>;
+        Relationships: [];
+      };
       coin_wallets: {
         Row: CoinWallet;
         Insert: {
@@ -219,6 +292,38 @@ export interface Database {
     };
     Views: Record<string, never>;
     Functions: {
+      buy_color_crate: {
+        Args: Record<string, never>;
+        Returns: {
+          id: string | null;
+          color_code: string;
+          duplicate: boolean;
+          refund_coins: number;
+        };
+      };
+      buy_visual_upgrade: {
+        Args: {
+          p_upgrade_code: string;
+        };
+        Returns: PlayerVisualUpgrades;
+      };
+      buy_font_crate: {
+        Args: Record<string, never>;
+        Returns: {
+          id: string | null;
+          font_code: string;
+          duplicate: boolean;
+          refund_coins: number;
+        };
+      };
+      claim_christmas_bundle: {
+        Args: Record<string, never>;
+        Returns: {
+          bundle_code: string;
+          color_codes: string[];
+          font_codes: string[];
+        };
+      };
       ensure_current_account: {
         Args: Record<string, never>;
         Returns: string;
@@ -287,6 +392,14 @@ export interface Database {
           word: string;
           reason: string | null;
           world_record_claimed: boolean;
+          coins_awarded: number;
+          base_coins: number;
+          word_length: number;
+          letter_coins: number;
+          speed_bonus_coins: number;
+          completion_bonus: number;
+          reward_limited: boolean;
+          daily_bonus: number;
         };
       };
       send_global_chat_message: {
@@ -319,6 +432,13 @@ export interface Database {
       admin_ban_player: {
         Args: {
           p_username: string;
+        };
+        Returns: boolean;
+      };
+      admin_grant_coins: {
+        Args: {
+          p_username: string;
+          p_amount: number;
         };
         Returns: boolean;
       };

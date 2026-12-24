@@ -6,12 +6,202 @@ import {
   ShopCoinBalance,
 } from "@/components/account-ui";
 import { useAccount } from "@/hooks/use-account";
+import { useColorApplications } from "@/hooks/use-color-applications";
+import { useFontApplications } from "@/hooks/use-font-applications";
+import { useGradientSettings } from "@/hooks/use-gradient-settings";
+import { FONT_FAMILY_OPTIONS } from "@/lib/typing-preferences";
+import {
+  darkenHexColor,
+  getFontColor,
+  getGradientCss,
+} from "@/lib/visual-upgrades";
 import Link from "next/link";
 import { Suspense, useEffect } from "react";
 
 export function SiteNavigation() {
   const account = useAccount();
+  const { applications: colorApplications } = useColorApplications();
+  const { applications } = useFontApplications();
+  const { settings: gradientSettings } = useGradientSettings();
   const retrySetup = account.retrySetup;
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (!applications.all) {
+      root.style.removeProperty("--font-geist-sans");
+      root.style.removeProperty("--font-geist-mono");
+      return;
+    }
+
+    const stack =
+      FONT_FAMILY_OPTIONS.find(({ value }) => value === applications.all)
+        ?.stack ?? FONT_FAMILY_OPTIONS[0].stack;
+    root.style.setProperty("--font-geist-sans", stack);
+    root.style.setProperty("--font-geist-mono", stack);
+  }, [applications.all]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const globalColor = colorApplications.all
+      ? getFontColor(colorApplications.all)
+      : undefined;
+
+    if (!globalColor) {
+      root.removeAttribute("data-global-font-color");
+      root.style.removeProperty("--global-font-color");
+      return;
+    }
+
+    root.setAttribute("data-global-font-color", "enabled");
+    root.style.setProperty("--global-font-color", globalColor.hex);
+  }, [colorApplications.all]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const generalColor = colorApplications.general ?? colorApplications.all;
+    const resolvedGeneralColor = generalColor
+      ? getFontColor(generalColor)
+      : undefined;
+
+    if (!resolvedGeneralColor) {
+      root.removeAttribute("data-general-font-color");
+      root.style.removeProperty("--general-font-color");
+      return;
+    }
+
+    root.setAttribute("data-general-font-color", "enabled");
+    root.style.setProperty("--general-font-color", resolvedGeneralColor.hex);
+  }, [colorApplications.all, colorApplications.general]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const backgroundCode = colorApplications.background ?? colorApplications.all;
+    const backgroundColor = backgroundCode
+      ? getFontColor(backgroundCode)
+      : undefined;
+
+    if (!backgroundColor) {
+      root.removeAttribute("data-custom-background-color");
+      root.style.removeProperty("--background");
+      root.style.removeProperty("--surface");
+      root.style.removeProperty("--surface-raised");
+      return;
+    }
+
+    root.setAttribute("data-custom-background-color", "enabled");
+    root.style.setProperty("--background", darkenHexColor(backgroundColor.hex, 40));
+    const darkSurface = darkenHexColor(backgroundColor.hex, 70);
+    root.style.setProperty("--surface", darkSurface);
+    root.style.setProperty("--surface-raised", darkSurface);
+  }, [colorApplications.all, colorApplications.background]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const generalGradient = gradientSettings.enabled
+      ? gradientSettings.gradients.find(
+          (gradient) =>
+            gradient.scope === "general" && gradient.colors.length > 0,
+        )
+      : null;
+
+    if (!generalGradient) {
+      root.removeAttribute("data-general-font-gradient");
+      root.style.removeProperty("--general-font-gradient");
+      return;
+    }
+
+    root.setAttribute("data-general-font-gradient", "enabled");
+    root.style.setProperty(
+      "--general-font-gradient",
+      getGradientCss(generalGradient.colors),
+    );
+  }, [gradientSettings]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const backgroundGradient = gradientSettings.enabled
+      ? gradientSettings.gradients.find(
+          (gradient) =>
+            gradient.scope === "background" && gradient.colors.length > 0,
+        )
+      : null;
+
+    if (!backgroundGradient) {
+      root.removeAttribute("data-background-font-gradient");
+      root.style.removeProperty("--background-font-gradient");
+      root.style.removeProperty("--background-surface-gradient");
+      return;
+    }
+
+    root.setAttribute("data-background-font-gradient", "enabled");
+    root.style.setProperty(
+      "--background-font-gradient",
+      getGradientCss(backgroundGradient.colors, 40),
+    );
+    root.style.removeProperty("--background-surface-gradient");
+  }, [gradientSettings]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const palette = gradientSettings.gradients.find(
+      (gradient) =>
+        gradient.scope === "general" && gradient.colors.length > 0,
+    )?.colors ??
+      gradientSettings.gradients.find(
+        (gradient) =>
+          gradient.scope !== "background" && gradient.colors.length > 0,
+      )?.colors ??
+      [];
+
+    for (let index = 0; index < 3; index += 1) {
+      const colorCode =
+        palette[index] ?? palette[palette.length - 1] ?? undefined;
+      const color = colorCode ? getFontColor(colorCode) : undefined;
+      const prefix = `--gradient-ui-${index + 1}`;
+
+      if (!color) {
+        if (index === 0) {
+          root.style.removeProperty("--button-background");
+          root.style.removeProperty("--button-hover");
+          root.style.removeProperty("--button-border");
+        }
+        root.style.removeProperty(`${prefix}-color`);
+        root.style.removeProperty(`${prefix}-border`);
+        root.style.removeProperty(`${prefix}-background`);
+        root.style.removeProperty(`${prefix}-hover`);
+        continue;
+      }
+
+      if (index === 0) {
+        root.style.setProperty(
+          "--button-background",
+          darkenHexColor(color.hex, 70),
+        );
+        root.style.setProperty(
+          "--button-hover",
+          darkenHexColor(color.hex, 60),
+        );
+        root.style.setProperty(
+          "--button-border",
+          darkenHexColor(color.hex, 45),
+        );
+      }
+
+      root.style.setProperty(`${prefix}-color`, color.hex);
+      root.style.setProperty(
+        `${prefix}-border`,
+        darkenHexColor(color.hex, 45),
+      );
+      root.style.setProperty(
+        `${prefix}-background`,
+        darkenHexColor(color.hex, 86),
+      );
+      root.style.setProperty(
+        `${prefix}-hover`,
+        darkenHexColor(color.hex, 75),
+      );
+    }
+  }, [gradientSettings.gradients]);
 
   useEffect(() => {
     const refreshAccount = () => {
@@ -28,7 +218,7 @@ export function SiteNavigation() {
 
   return (
     <>
-      <header className="relative z-40 border-b border-line bg-background/90 backdrop-blur-md">
+      <header className="relative z-40 border-b border-line bg-surface/90 backdrop-blur-md">
         <nav
           aria-label="Main navigation"
           className="mx-auto flex min-h-16 w-full max-w-[1900px] flex-wrap items-center justify-between gap-4 px-5 py-2 sm:px-8 lg:px-10"
@@ -57,6 +247,12 @@ export function SiteNavigation() {
               className="text-muted transition-colors hover:text-white"
             >
               Leaderboard
+            </Link>
+            <Link
+              href="/inventory"
+              className="text-muted transition-colors hover:text-white"
+            >
+              Inventory
             </Link>
             <Link
               href="/shop"

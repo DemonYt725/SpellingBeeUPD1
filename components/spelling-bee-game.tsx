@@ -1,6 +1,9 @@
 "use client";
 
 import { useSpellingBee } from "@/hooks/use-spelling-bee";
+import { useColorApplications } from "@/hooks/use-color-applications";
+import { useFontApplications } from "@/hooks/use-font-applications";
+import { useGradientSettings } from "@/hooks/use-gradient-settings";
 import { useRestartOnInterruption } from "@/hooks/use-restart-on-interruption";
 import { getWordTimeLimitMs } from "@/lib/spelling-bee/game";
 import type {
@@ -14,6 +17,13 @@ import {
   getFontFamilyStack,
   type TypingPreferences,
 } from "@/lib/typing-preferences";
+import { getAppliedFont } from "@/lib/font-applications";
+import { getAppliedColor } from "@/lib/color-applications";
+import {
+  getFontColor,
+  getGradientCss,
+  getGradientForScope,
+} from "@/lib/visual-upgrades";
 import { RotateCcw } from "lucide-react";
 import {
   useEffect,
@@ -22,6 +32,7 @@ import {
   useState,
   type KeyboardEvent,
   type MouseEvent as ReactMouseEvent,
+  type CSSProperties,
 } from "react";
 
 interface SpellingBeeGameProps {
@@ -41,12 +52,36 @@ function formatElapsed(milliseconds: number): string {
   return `${(Math.max(0, milliseconds) / 1000).toFixed(1)}s`;
 }
 
+type CoinNotice = {
+  id: number;
+  result: SpellingWordResult;
+  isExiting: boolean;
+};
+
 export function SpellingBeeGame({
   difficulty,
   practiceWords,
   preferences,
   onSpellingWordComplete,
 }: SpellingBeeGameProps) {
+  const { applications: colorApplications } = useColorApplications();
+  const { applications } = useFontApplications();
+  const { settings: gradientSettings } = useGradientSettings();
+  const activeFont = getAppliedFont(
+    applications,
+    "spelling",
+    preferences.fontFamily,
+  );
+  const activeGradient = getGradientForScope(
+    gradientSettings,
+    "spelling",
+  );
+  const solidColorCode = activeGradient
+    ? null
+    : getAppliedColor(colorApplications, "spelling");
+  const solidColor = solidColorCode
+    ? getFontColor(solidColorCode)?.hex
+    : undefined;
   const {
     state,
     stats,
@@ -65,8 +100,17 @@ export function SpellingBeeGame({
   const gameRef = useRef<HTMLDivElement>(null);
   const [isFocused, setIsFocused] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [coinNotices, setCoinNotices] = useState<CoinNotice[]>([]);
+  const coinNoticeIdRef = useRef(0);
   const recordedWordRef = useRef(false);
   const playedSuccessSoundRef = useRef(false);
+  const showCoinNotice = useCallback((result: SpellingWordResult) => {
+    const id = ++coinNoticeIdRef.current;
+    setCoinNotices((current) => [
+      ...current.map((notice) => ({ ...notice, isExiting: true })),
+      { id, result, isExiting: false },
+    ]);
+  }, []);
   const restartForInterruption = useCallback(() => {
     setSaveError(null);
     restart();
@@ -79,6 +123,23 @@ export function SpellingBeeGame({
   useEffect(() => {
     inputRef.current?.focus({ preventScroll: true });
   }, []);
+
+  useEffect(() => {
+    const timers = coinNotices.map((notice) =>
+      window.setTimeout(() => {
+        setCoinNotices((current) =>
+          notice.isExiting
+            ? current.filter((item) => item.id !== notice.id)
+            : current.map((item) =>
+                item.id === notice.id
+                  ? { ...item, isExiting: true }
+                  : item,
+              ),
+        );
+      }, notice.isExiting ? 350 : 6500),
+    );
+    return () => timers.forEach(window.clearTimeout);
+  }, [coinNotices]);
 
   useEffect(() => {
     if (state.status !== "success") {
@@ -102,16 +163,24 @@ export function SpellingBeeGame({
       word: result.typed,
       wpm: result.wpm,
       elapsedMs: Math.max(1, Math.round(elapsedMs)),
-    }).catch((caughtError: unknown) => {
-      setSaveError(
-        caughtError instanceof Error
-          ? `Could not save this word: ${caughtError.message}`
-          : "Could not save this word.",
-      );
-    });
+    })
+      .then((savedResult) => {
+        setSaveError(null);
+        if (savedResult.base_coins > 0 || savedResult.daily_bonus > 0) {
+          showCoinNotice(savedResult);
+        }
+      })
+      .catch((caughtError: unknown) => {
+        setSaveError(
+          caughtError instanceof Error
+            ? `Could not save this word: ${caughtError.message}`
+            : "Could not save this word.",
+        );
+      });
   }, [
     elapsedMs,
     onSpellingWordComplete,
+    showCoinNotice,
     state.difficulty,
     state.status,
     state.wordResults,
@@ -220,11 +289,74 @@ export function SpellingBeeGame({
   const lastResult = state.wordResults[state.wordResults.length - 1];
 
   return (
-    <div
+    <>
+      {coinNotices.map(({ id, result, isExiting }) => (
+        <div
+          key={id}
+          role="status"
+          className={`coin-reward-toast pointer-events-none fixed right-0 top-20 z-[70] w-72 max-w-[calc(100vw-1rem)] border border-line bg-black/95 px-3 py-2 font-mono text-xs shadow-xl ${
+            isExiting ? "coin-reward-toast-exit" : ""
+          }`}
+        >
+          <p className="text-right text-sm font-semibold text-white">
+            +{result.coins_awarded} coins
+          </p>
+          {[
+            ["word length", `${result.word_length} letters`],
+            ["typing speed", `${formatMetric(result.wpm)} WPM`],
+            ["letter reward", `+${result.letter_coins} coins`],
+            ["speed bonus", `+${result.speed_bonus_coins} coins`],
+            ["completion bonus", `+${result.completion_bonus} coin`],
+            ["base reward", `+${result.base_coins} coins`],
+            ...(result.daily_bonus > 0
+              ? [["first Spelling Bee of the day", `+${result.daily_bonus} coins`]]
+              : []),
+          ].map(([label, value], index) => (
+            <div
+              key={label}
+              className="coin-reward-detail mt-1 flex items-center justify-between gap-4 text-white"
+              style={{ animationDelay: `${350 + index * 320}ms` }}
+            >
+              <span className="text-muted">{label}</span>
+              <span className="shrink-0">{value}</span>
+            </div>
+          ))}
+          <p className="mt-2 text-[10px] leading-relaxed text-muted">
+            Earn 1 coin per letter (max 25), 1 for completing the word, and 1
+            for each 40 WPM (up to 120 WPM), then ×3. Limits: 87 per word,
+            360 per minute. First test of each mode daily adds 500.
+          </p>
+          {result.reward_limited && (
+            <p className="mt-1 text-[10px] text-amber-300">
+              The 360-coins-per-minute limit reduced this reward.
+            </p>
+          )}
+        </div>
+      ))}
+      <div
       ref={gameRef}
-      className="mx-auto w-full max-w-5xl"
+      className={`spelling-font-scope mx-auto w-full max-w-5xl ${
+        activeGradient
+          ? "gradient-text-scope"
+          : solidColor
+            ? "color-text-scope"
+            : ""
+      }`}
       onClick={handleBoardClick}
       aria-label="Spelling Bee typing challenge"
+      style={
+        activeGradient
+          ? ({
+              "--scope-font-gradient": getGradientCss(
+                activeGradient.colors,
+              ),
+            } as CSSProperties & { "--scope-font-gradient": string })
+          : solidColor
+            ? ({
+                "--scope-font-color": solidColor,
+              } as CSSProperties & { "--scope-font-color": string })
+            : undefined
+      }
     >
       <input
         ref={inputRef}
@@ -307,7 +439,7 @@ export function SpellingBeeGame({
           <div
             className="leading-[1.6] tracking-[0.02em]"
             style={{
-              fontFamily: getFontFamilyStack(preferences.fontFamily),
+              fontFamily: getFontFamilyStack(activeFont),
               fontSize: `clamp(${48 * (preferences.fontSize / 0.5)}px, ${7.5 * (preferences.fontSize / 0.5)}vw, ${60 * (preferences.fontSize / 0.5)}px)`,
             }}
           >
@@ -328,7 +460,7 @@ export function SpellingBeeGame({
             <p
               className="font-semibold tracking-[0.02em] text-white"
               style={{
-                fontFamily: getFontFamilyStack(preferences.fontFamily),
+                fontFamily: getFontFamilyStack(activeFont),
                 fontSize: `${60 * (preferences.fontSize / 0.5)}px`,
               }}
             >
@@ -414,6 +546,7 @@ export function SpellingBeeGame({
           {saveError}
         </p>
       )}
-    </div>
+      </div>
+    </>
   );
 }

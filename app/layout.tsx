@@ -25,7 +25,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full`}
     >
       <body className="min-h-full">
-        <div className="min-h-screen bg-background text-foreground">
+        <div className="min-h-screen bg-page-background text-foreground">
           <SiteNavigation />
           {children}
         </div>
