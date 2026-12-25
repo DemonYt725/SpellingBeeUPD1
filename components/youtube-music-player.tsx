@@ -15,6 +15,7 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
+import { useIsMobile } from "@/hooks/use-is-mobile";
 import {
   createContext,
   type ReactNode,
@@ -77,6 +78,8 @@ interface StoredPlayback {
 interface MusicPlayerContextValue {
   volume: number;
   setVolume: (volume: number) => void;
+  playerHidden: boolean;
+  showPlayer: () => void;
 }
 
 declare global {
@@ -206,7 +209,10 @@ export function YouTubeMusicPlayerProvider({
   const [repeat, setRepeat] = useState(false);
   const [playerReady, setPlayerReady] = useState(false);
   const [playerError, setPlayerError] = useState<string | null>(null);
-  const [playerHidden, setPlayerHidden] = useState(false);
+  const [playerHiddenOverride, setPlayerHiddenOverride] =
+    useState<boolean | null>(null);
+  const isMobile = useIsMobile();
+  const playerHidden = playerHiddenOverride ?? isMobile;
 
   const savePlayback = useCallback((readPlayerTime = true) => {
     const playerTime = readPlayerTime
@@ -544,7 +550,14 @@ export function YouTubeMusicPlayerProvider({
   const progress = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
 
   return (
-    <MusicPlayerContext.Provider value={{ volume, setVolume: setMusicVolume }}>
+    <MusicPlayerContext.Provider
+      value={{
+        volume,
+        setVolume: setMusicVolume,
+        playerHidden,
+        showPlayer: () => setPlayerHiddenOverride(false),
+      }}
+    >
       <div
         ref={playerHostRef}
         className="youtube-player-viewport"
@@ -558,8 +571,8 @@ export function YouTubeMusicPlayerProvider({
         aria-label="Show music player"
         aria-hidden={!playerHidden}
         title="Show music player"
-        onClick={() => setPlayerHidden(false)}
-        className={`gradient-control-button fixed bottom-4 right-4 z-50 flex origin-bottom-right items-center gap-2 rounded-full border border-line px-3 py-2 text-xs shadow-xl transition-[opacity,transform,visibility] duration-200 ease-out ${
+        onClick={() => setPlayerHiddenOverride(false)}
+        className={`gradient-control-button fixed bottom-4 right-4 z-50 flex origin-bottom-right items-center gap-2 rounded-full border border-line px-3 py-2 text-xs shadow-xl transition-[opacity,transform,visibility] duration-200 ease-out max-sm:hidden ${
           playerHidden
             ? "visible translate-y-0 scale-100 opacity-100"
             : "pointer-events-none invisible translate-y-2 scale-95 opacity-0"
@@ -596,7 +609,7 @@ export function YouTubeMusicPlayerProvider({
             type="button"
             aria-label="Hide music player"
             title="Hide music player"
-            onClick={() => setPlayerHidden(true)}
+            onClick={() => setPlayerHiddenOverride(true)}
             className="gradient-control-button grid size-7 shrink-0 place-items-center rounded-full"
           >
             <ChevronDown aria-hidden="true" className="size-3.5" />

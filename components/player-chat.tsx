@@ -16,6 +16,7 @@ import {
   getGradientCss,
   getGradientForScope,
 } from "@/lib/visual-upgrades";
+import { useIsMobile } from "@/hooks/use-is-mobile";
 import { EyeOff, History, MessageCircle } from "lucide-react";
 import {
   useEffect,
@@ -159,8 +160,10 @@ export function PlayerChat({
   const socialColor = socialColorCode
     ? getFontColor(socialColorCode)?.hex
     : undefined;
+  const isMobile = useIsMobile();
   const [view, setView] = useState<"history" | "global">("history");
-  const [hidden, setHidden] = useState(false);
+  const [hiddenOverride, setHiddenOverride] = useState<boolean | null>(null);
+  const hidden = hiddenOverride ?? isMobile;
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [chatHeight, setChatHeight] = useState(288);
@@ -318,7 +321,7 @@ export function PlayerChat({
     <>
       <aside
       aria-label="Player chat"
-      className={`social-font-scope fixed left-5 top-20 z-30 w-[calc(100vw-40px)] max-w-[340px] border border-line bg-surface shadow-2xl transition-[opacity,transform] duration-300 ${
+      className={`social-font-scope fixed left-5 top-20 z-30 w-[calc(100vw-40px)] max-w-[340px] border border-line bg-surface shadow-2xl transition-[opacity,transform] duration-300 max-sm:bottom-16 max-sm:left-3 max-sm:top-auto max-sm:w-[calc(100vw-6rem)] max-sm:max-w-[240px] ${
         socialGradient
           ? "gradient-text-scope"
           : socialColor
@@ -358,7 +361,7 @@ export function PlayerChat({
           aria-pressed={view === "history"}
           onClick={() => {
             setView("history");
-            setHidden(false);
+            setHiddenOverride(false);
           }}
           className={`flex h-10 items-center justify-center gap-2 text-xs ${
             view === "history"
@@ -374,7 +377,7 @@ export function PlayerChat({
           aria-pressed={view === "global"}
           onClick={() => {
             setView("global");
-            setHidden(false);
+            setHiddenOverride(false);
           }}
           className={`flex h-10 items-center justify-center gap-2 text-xs ${
             view === "global"
@@ -388,7 +391,7 @@ export function PlayerChat({
         <button
           type="button"
           aria-pressed={hidden}
-          onClick={() => setHidden((value) => !value)}
+          onClick={() => setHiddenOverride(!hidden)}
           className="flex h-10 items-center justify-center gap-2 bg-surface text-xs text-muted hover:text-white"
         >
           <EyeOff aria-hidden="true" className="size-3.5" />

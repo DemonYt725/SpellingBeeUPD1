@@ -49,9 +49,13 @@ html[data-custom-background-color="enabled"] .bg-background {
 }
 
 html {
+  --site-font-scale: 1;
+  --site-gui-scale: 1;
   background: var(--background);
   color-scheme: dark;
+  font-size: calc(16px * var(--site-font-scale));
   scroll-behavior: smooth;
+  zoom: var(--site-gui-scale);
 }
 
 body {

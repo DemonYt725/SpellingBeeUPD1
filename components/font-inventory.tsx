@@ -411,19 +411,19 @@ export function FontInventory() {
   };
 
   return (
-    <main className="mx-auto w-full max-w-[1600px] px-5 pb-16 pt-8 sm:px-8 sm:pt-10">
+    <main className="mx-auto w-full max-w-[1600px] px-3 pb-8 pt-5 sm:px-8 sm:pb-16 sm:pt-10">
       <header className="border-b border-line pb-7">
         <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted">
           your items
         </p>
-        <h1 className="mt-3 text-4xl font-medium text-white sm:text-5xl">
+        <h1 className="mt-2 text-3xl font-medium text-white sm:mt-3 sm:text-5xl">
           Inventory
         </h1>
       </header>
 
       <nav
         aria-label="Inventory categories"
-        className="sticky top-0 z-20 mt-6 flex gap-1 overflow-x-auto rounded-md border border-line bg-surface px-2 py-2"
+        className="sticky top-0 z-20 mt-4 flex gap-1 overflow-x-auto rounded-md border border-line bg-surface px-1.5 py-1.5 sm:mt-6 sm:px-2 sm:py-2"
       >
         <a
           href="#inventory-fonts"
@@ -449,7 +449,7 @@ export function FontInventory() {
       <section
         id="inventory-fonts"
         aria-labelledby="inventory-fonts-title"
-        className="scroll-mt-24 pt-8"
+        className="scroll-mt-24 pt-5 sm:pt-8"
       >
         <h2 id="inventory-fonts-title">
           <button
@@ -457,11 +457,11 @@ export function FontInventory() {
             aria-expanded={expanded}
             aria-controls="inventory-fonts-content"
             onClick={() => setExpanded((value) => !value)}
-            className="category-toggle-button flex items-center gap-3 text-left text-4xl font-medium lowercase text-white sm:text-5xl"
+            className="category-toggle-button flex items-center gap-2 text-left text-2xl font-medium lowercase text-white sm:gap-3 sm:text-5xl"
           >
             <ChevronDown
               aria-hidden="true"
-              className={`size-8 text-muted transition-transform duration-300 ${
+              className={`size-5 text-muted transition-transform duration-300 sm:size-8 ${
                 expanded ? "" : "-rotate-90"
               }`}
             />
@@ -520,12 +520,12 @@ export function FontInventory() {
                   return (
                     <article
                       key={item.id}
-                      className="flex min-w-0 flex-col gap-3 border border-line bg-surface p-4 xl:flex-row xl:items-center xl:justify-between"
+                      className="flex min-w-0 flex-col gap-2 border border-line bg-surface p-3 sm:gap-3 sm:p-4 xl:flex-row xl:items-center xl:justify-between"
                     >
                       <div className="flex min-w-0 items-center gap-3">
                         <span
                           aria-hidden="true"
-                          className="grid size-11 shrink-0 place-items-center border border-line-strong bg-surface-raised text-base text-accent"
+                          className="grid size-9 shrink-0 place-items-center border border-line-strong bg-surface-raised text-sm text-accent sm:size-11 sm:text-base"
                           style={{ fontFamily: font.stack }}
                         >
                           Aa
@@ -591,7 +591,7 @@ export function FontInventory() {
       <section
         id="inventory-font-colors"
         aria-labelledby="inventory-font-colors-title"
-        className="scroll-mt-24 pt-10"
+        className="scroll-mt-24 pt-6 sm:pt-10"
       >
         <h2 id="inventory-font-colors-title">
           <button
@@ -599,11 +599,11 @@ export function FontInventory() {
             aria-expanded={colorsExpanded}
             aria-controls="inventory-font-colors-content"
             onClick={() => setColorsExpanded((value) => !value)}
-            className="category-toggle-button flex items-center gap-3 text-left text-4xl font-medium lowercase text-white sm:text-5xl"
+            className="category-toggle-button flex items-center gap-2 text-left text-2xl font-medium lowercase text-white sm:gap-3 sm:text-5xl"
           >
             <ChevronDown
               aria-hidden="true"
-              className={`size-8 text-muted transition-transform duration-300 ${
+              className={`size-5 text-muted transition-transform duration-300 sm:size-8 ${
                 colorsExpanded ? "" : "-rotate-90"
               }`}
             />
@@ -661,13 +661,13 @@ export function FontInventory() {
                       return color ? (
                         <article
                           key={item.id}
-                          className="flex flex-col gap-4 border border-line bg-surface p-4 sm:flex-row sm:items-center sm:justify-between"
+                          className="flex flex-col gap-2 border border-line bg-surface p-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:p-4"
                         >
                           <div className="flex items-center gap-4">
                             <span
                               role="img"
                               aria-label={`${color.label} color`}
-                              className="size-11 shrink-0 rounded-md border border-white/20 shadow-inner"
+                              className="size-9 shrink-0 rounded-md border border-white/20 shadow-inner sm:size-11"
                               style={{ backgroundColor: color.hex }}
                             />
                             <div>
@@ -737,7 +737,7 @@ export function FontInventory() {
                   </div>
                 )}
 
-                <section className="gradient-ui-panel mt-8 border border-line bg-surface p-5 sm:p-7">
+                <section className="gradient-ui-panel mt-6 border border-line bg-surface p-3 sm:mt-8 sm:p-7">
                   <div className="flex flex-wrap items-center justify-between gap-4">
                     <div>
                       <h3 className="text-lg font-medium text-white">

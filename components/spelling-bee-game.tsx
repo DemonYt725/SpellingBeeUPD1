@@ -30,6 +30,7 @@ import {
   useCallback,
   useRef,
   useState,
+  type ChangeEvent,
   type KeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type CSSProperties,
@@ -98,6 +99,8 @@ export function SpellingBeeGame({
   });
   const inputRef = useRef<HTMLInputElement>(null);
   const gameRef = useRef<HTMLDivElement>(null);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const typedWordRef = useRef<HTMLDivElement>(null);
   const [isFocused, setIsFocused] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [coinNotices, setCoinNotices] = useState<CoinNotice[]>([]);
@@ -121,7 +124,9 @@ export function SpellingBeeGame({
   );
 
   useEffect(() => {
-    inputRef.current?.focus({ preventScroll: true });
+    if (window.matchMedia("(pointer: fine)").matches) {
+      inputRef.current?.focus({ preventScroll: true });
+    }
   }, []);
 
   useEffect(() => {
@@ -266,6 +271,18 @@ export function SpellingBeeGame({
     }
   };
 
+  const handleMobileInput = (event: ChangeEvent<HTMLInputElement>) => {
+    if (state.status !== "typing") {
+      return;
+    }
+
+    for (const character of event.currentTarget.value) {
+      if (/^[a-z]$/i.test(character)) {
+        handleCharacter(character);
+      }
+    }
+  };
+
   const handleBoardClick = (event: ReactMouseEvent<HTMLDivElement>) => {
     if (
       event.target instanceof Element &&
@@ -287,6 +304,42 @@ export function SpellingBeeGame({
       : 0;
   const currentWpm = formatMetric(stats.wpm);
   const lastResult = state.wordResults[state.wordResults.length - 1];
+
+  useEffect(() => {
+    const board = boardRef.current;
+    const typedWord = typedWordRef.current;
+    if (!board || !typedWord || state.status !== "typing") {
+      return;
+    }
+
+    const fitTypedWord = () => {
+      const fontScale = preferences.fontSize / 0.5;
+      const preferredSize = Math.max(
+        48 * fontScale,
+        Math.min(60 * fontScale, window.innerWidth * 0.075 * fontScale),
+      );
+      const availableWidth = Math.max(0, board.clientWidth - 32);
+      typedWord.style.fontSize = `${preferredSize}px`;
+
+      const measuredWidth = typedWord.scrollWidth;
+      if (measuredWidth > availableWidth && measuredWidth > 0) {
+        typedWord.style.fontSize = `${Math.max(
+          10,
+          (preferredSize * availableWidth * 0.96) / measuredWidth,
+        )}px`;
+      }
+    };
+
+    fitTypedWord();
+    const observer = new ResizeObserver(fitTypedWord);
+    observer.observe(board);
+    return () => observer.disconnect();
+  }, [
+    activeFont,
+    preferences.fontSize,
+    state.currentInput,
+    state.status,
+  ]);
 
   return (
     <>
@@ -342,7 +395,6 @@ export function SpellingBeeGame({
             ? "color-text-scope"
             : ""
       }`}
-      onClick={handleBoardClick}
       aria-label="Spelling Bee typing challenge"
       style={
         activeGradient
@@ -365,27 +417,27 @@ export function SpellingBeeGame({
         className="sr-only"
         type="text"
         value=""
-        readOnly
         autoComplete="off"
         autoCapitalize="none"
         autoCorrect="off"
         spellCheck={false}
+        enterKeyHint="go"
         onKeyDown={handleKeyDown}
+        onChange={handleMobileInput}
         onFocus={() => setIsFocused(true)}
         onBlur={() => setIsFocused(false)}
         onPaste={(event) => event.preventDefault()}
         onCut={(event) => event.preventDefault()}
-        onBeforeInput={(event) => event.preventDefault()}
         onDrop={(event) => event.preventDefault()}
       />
 
-      <div className="mb-5 flex items-end justify-between">
+      <div className="mb-3 flex items-end justify-between sm:mb-5">
         <div>
           <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted">
             Streak:{" "}
             <span className="text-accent">{state.completedWords}</span>
           </p>
-          <p className="mt-2 font-mono text-3xl font-medium text-white">
+          <p className="mt-1 font-mono text-2xl font-medium text-white sm:mt-2 sm:text-3xl">
             {state.status === "announcing"
               ? "listen"
               : state.status === "typing"
@@ -404,12 +456,12 @@ export function SpellingBeeGame({
             </p>
           )}
         </div>
-        <div className="flex items-center gap-6 font-mono text-sm">
+        <div className="flex items-center gap-3 font-mono text-xs sm:gap-6 sm:text-sm">
           <div>
             <p className="text-[9px] uppercase tracking-[0.14em] text-muted">
               wpm
             </p>
-            <p className="mt-1 text-xl text-white">{currentWpm}</p>
+            <p className="mt-1 text-lg text-white sm:text-xl">{currentWpm}</p>
           </div>
           <button
             type="button"
@@ -423,8 +475,10 @@ export function SpellingBeeGame({
       </div>
 
       <div
-        className="relative flex min-h-[390px] items-center justify-center overflow-hidden border border-line bg-surface"
+        ref={boardRef}
+        className="relative flex min-h-[220px] cursor-text items-center justify-center overflow-hidden border border-line bg-surface px-4 sm:min-h-[320px]"
         aria-live="polite"
+        onClick={handleBoardClick}
       >
         {state.status === "announcing" && (
           <div className="text-center">
@@ -437,19 +491,20 @@ export function SpellingBeeGame({
 
         {state.status === "typing" && (
           <div
-            className="leading-[1.6] tracking-[0.02em]"
+            ref={typedWordRef}
+            className="max-w-full min-w-0 whitespace-nowrap leading-none tracking-[0.02em]"
             style={{
               fontFamily: getFontFamilyStack(activeFont),
               fontSize: `clamp(${48 * (preferences.fontSize / 0.5)}px, ${7.5 * (preferences.fontSize / 0.5)}vw, ${60 * (preferences.fontSize / 0.5)}px)`,
             }}
           >
             {state.currentInput || (
-              <span className="typing-caret inline-block h-12 w-px bg-accent" />
+              <span className="typing-caret inline-block h-[1em] w-px bg-accent" />
             )}
             {state.currentInput && (
               <span
                 aria-hidden="true"
-                className="typing-caret ml-1 inline-block h-12 w-px bg-accent"
+                className="typing-caret ml-1 inline-block h-[1em] w-px bg-accent"
               />
             )}
           </div>
@@ -477,11 +532,11 @@ export function SpellingBeeGame({
             <p className="font-mono text-xl font-semibold text-white">
               Streak ended
             </p>
-            <div className="mt-6 grid gap-3 sm:grid-cols-2">
-              <div className="border border-red-500/60 bg-red-500/15 px-4 py-5 font-mono text-xl text-red-300">
+            <div className="mt-4 grid gap-2 sm:mt-6 sm:grid-cols-2 sm:gap-3">
+              <div className="break-all border border-red-500/60 bg-red-500/15 px-2 py-3 font-mono text-sm text-red-300 sm:px-4 sm:py-5 sm:text-xl">
                 {state.currentInput || "—"}
               </div>
-              <div className="border border-emerald-500/60 bg-emerald-500/15 px-4 py-5 font-mono text-xl text-emerald-300">
+              <div className="break-all border border-emerald-500/60 bg-emerald-500/15 px-2 py-3 font-mono text-sm text-emerald-300 sm:px-4 sm:py-5 sm:text-xl">
                 {targetWord.canonical}
               </div>
             </div>
@@ -502,7 +557,7 @@ export function SpellingBeeGame({
             <button
               type="button"
               onClick={handleContinue}
-              className="mt-6 border border-line px-5 py-3 text-xs text-muted transition-colors hover:text-white"
+              className="mt-4 border border-line px-4 py-2 text-[10px] text-muted transition-colors hover:text-white sm:mt-6 sm:px-5 sm:py-3 sm:text-xs"
             >
               Next word
             </button>
@@ -533,13 +588,13 @@ export function SpellingBeeGame({
 
       <p
         id="spelling-bee-instructions"
-        className="mt-4 text-center font-mono text-[10px] uppercase tracking-[0.16em] text-muted"
+        className="mt-3 text-center font-mono text-[10px] uppercase tracking-[0.16em] text-muted sm:mt-4"
       >
         {isFocused
           ? state.status === "typing"
             ? "type the word and press enter"
             : "keyboard capture active"
-          : "click the board to focus"}
+          : "tap the center of the board to start typing"}
       </p>
       {saveError && (
         <p role="alert" className="mt-3 text-center text-xs text-red-400">

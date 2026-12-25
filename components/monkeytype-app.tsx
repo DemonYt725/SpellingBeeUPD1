@@ -207,8 +207,8 @@ export function MonkeytypeApp() {
         soundVolume={preferences.soundVolume / 100}
       />
       <main className="flex-1">
-      <div className="mx-auto w-full max-w-[1900px] px-5 pb-16 pt-10 sm:px-8 sm:pt-16 lg:px-10">
-        <div className="mb-8 flex flex-col items-center gap-2">
+      <div className="mx-auto w-full max-w-[1900px] px-3 pb-8 pt-5 sm:px-8 sm:pb-16 sm:pt-16 lg:px-10">
+        <div className="mb-5 flex flex-col items-center gap-1 sm:mb-8 sm:gap-2">
           <div
             role="status"
             aria-live="polite"
@@ -241,7 +241,7 @@ export function MonkeytypeApp() {
               </>
             )}
           </div>
-          <div className="flex gap-1 rounded-sm border border-line bg-surface p-1 font-mono text-xs">
+          <div className="flex flex-wrap justify-center gap-1 rounded-sm border border-line bg-surface p-0.5 font-mono text-[10px] sm:p-1 sm:text-xs">
             <button
               type="button"
               aria-pressed={displayedMode === "typing"}
@@ -261,13 +261,13 @@ export function MonkeytypeApp() {
                 }
                 setAppMode("typing");
               }}
-              className={`flex h-9 items-center gap-2 px-4 transition-colors ${
+              className={`flex h-8 items-center gap-1.5 px-2 transition-colors sm:h-9 sm:gap-2 sm:px-4 ${
                 displayedMode === "typing"
                   ? "bg-accent/10 text-accent ring-2 ring-inset ring-accent"
                   : "text-muted hover:text-white"
               }`}
             >
-              <Type aria-hidden="true" className="size-3.5" />
+              <Type aria-hidden="true" className="size-3 sm:size-3.5" />
               Typing Test
             </button>
             <button
@@ -278,13 +278,13 @@ export function MonkeytypeApp() {
                 setPracticeActionError(null);
                 setAppMode("spelling");
               }}
-              className={`flex h-9 items-center gap-2 px-4 transition-colors ${
+              className={`flex h-8 items-center gap-1.5 px-2 transition-colors sm:h-9 sm:gap-2 sm:px-4 ${
                 displayedMode === "spelling"
                   ? "bg-accent/10 text-accent ring-2 ring-inset ring-accent"
                   : "text-muted hover:text-white"
               }`}
             >
-              <BookOpen aria-hidden="true" className="size-3.5" />
+              <BookOpen aria-hidden="true" className="size-3 sm:size-3.5" />
               Spelling Bee
             </button>
           </div>
@@ -297,52 +297,54 @@ export function MonkeytypeApp() {
         )}
 
         {!typingResultsVisible && (
-        <div className="mb-10 flex items-center justify-center">
-          <div className="flex flex-wrap items-center justify-center gap-1 rounded-sm border border-line bg-surface p-1 font-mono text-xs">
+        <div className="mb-5 flex items-center justify-center sm:mb-10">
+          <div className="flex flex-wrap items-center justify-center gap-0.5 rounded-sm border border-line bg-surface p-0.5 font-mono text-[10px] sm:gap-1 sm:p-1 sm:text-xs">
             {displayedMode === "typing" ? (
               <>
             <button
               type="button"
               aria-pressed={testMode === "time"}
               onClick={() => selectMode("time")}
-              className={`flex h-9 items-center gap-2 px-4 transition-colors ${
+              className={`flex h-8 items-center gap-1.5 px-2 transition-colors sm:h-9 sm:gap-2 sm:px-4 ${
                 testMode === "time"
                   ? "bg-accent/10 text-accent ring-2 ring-inset ring-accent"
                   : "text-muted hover:text-white"
               }`}
             >
-              <Clock3 aria-hidden="true" className="size-3.5" />
+              <Clock3 aria-hidden="true" className="size-3 sm:size-3.5" />
               time
             </button>
             <button
               type="button"
               aria-pressed={testMode === "words"}
               onClick={() => selectMode("words")}
-              className={`flex h-9 items-center gap-2 px-4 transition-colors ${
+              className={`flex h-8 items-center gap-1.5 px-2 transition-colors sm:h-9 sm:gap-2 sm:px-4 ${
                 testMode === "words"
                   ? "bg-accent/10 text-accent ring-2 ring-inset ring-accent"
                   : "text-muted hover:text-white"
               }`}
             >
-              <Hash aria-hidden="true" className="size-3.5" />
+              <Hash aria-hidden="true" className="size-3 sm:size-3.5" />
               words
             </button>
-            <span aria-hidden="true" className="mx-2 h-5 w-px bg-line" />
-            {amounts[testMode].map((value) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={amount === value}
-                onClick={() => setAmount(value)}
-                className={`h-9 min-w-10 px-3 transition-colors ${
-                  amount === value
-                    ? "bg-accent/10 text-accent ring-2 ring-inset ring-accent"
-                    : "text-muted hover:text-white"
-                }`}
-              >
-                {value}
-              </button>
-            ))}
+            <div className="flex items-center gap-1">
+              <span aria-hidden="true" className="mx-1.5 h-4 w-px bg-line sm:mx-2 sm:h-5" />
+              {amounts[testMode].map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={amount === value}
+                  onClick={() => setAmount(value)}
+                  className={`h-8 min-w-8 px-2 transition-colors sm:h-9 sm:min-w-10 sm:px-3 ${
+                    amount === value
+                      ? "bg-accent/10 text-accent ring-2 ring-inset ring-accent"
+                      : "text-muted hover:text-white"
+                  }`}
+                >
+                  {value}
+                </button>
+              ))}
+            </div>
               </>
             ) : (
               <>
@@ -360,7 +362,7 @@ export function MonkeytypeApp() {
                         difficulty,
                       );
                     }}
-                    className={`h-9 px-3 capitalize transition-colors ${
+                    className={`h-8 px-2 text-[10px] capitalize transition-colors sm:h-9 sm:px-3 sm:text-xs ${
                       preferences.spellingDifficulty === difficulty
                         ? "bg-accent/10 text-accent ring-2 ring-inset ring-accent"
                         : "text-muted hover:text-white"

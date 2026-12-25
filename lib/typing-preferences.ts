@@ -112,6 +112,8 @@ export interface TypingPreferences {
   allowIncorrectLastWord: boolean;
   fontSize: FontSize;
   fontSizeScaleVersion: 2;
+  websiteFontSize: number;
+  guiSize: number;
   fontFamily: FontFamily;
   spellingDifficulty: SpellingDifficulty;
   soundEffectsEnabled: boolean;
@@ -129,6 +131,8 @@ export const DEFAULT_TYPING_PREFERENCES: TypingPreferences = {
   allowIncorrectLastWord: false,
   fontSize: 0.5,
   fontSizeScaleVersion: 2,
+  websiteFontSize: 0.3,
+  guiSize: 0.5,
   fontFamily: "geist-mono",
   spellingDifficulty: "beginner",
   soundEffectsEnabled: true,
@@ -180,6 +184,14 @@ export function parseTypingPreferences(value: string): TypingPreferences {
     candidate.allowIncorrectLastWord === undefined
       ? DEFAULT_TYPING_PREFERENCES.allowIncorrectLastWord
       : candidate.allowIncorrectLastWord;
+  const websiteFontSize =
+    candidate.websiteFontSize === undefined
+      ? DEFAULT_TYPING_PREFERENCES.websiteFontSize
+      : candidate.websiteFontSize;
+  const guiSize =
+    candidate.guiSize === undefined
+      ? DEFAULT_TYPING_PREFERENCES.guiSize
+      : candidate.guiSize;
   const validProgressions = ["teleport", "smooth", "notebook"];
   const validQuickRestart = ["off", "esc", "tab", "enter"];
   const validStopOnError = ["off", "word", "letter"];
@@ -221,6 +233,14 @@ export function parseTypingPreferences(value: string): TypingPreferences {
     !validStopOnError.includes(String(candidate.stopOnError)) ||
     !validDeleteOnError.includes(String(candidate.deleteOnError)) ||
     typeof allowIncorrectLastWord !== "boolean" ||
+    typeof websiteFontSize !== "number" ||
+    !Number.isFinite(websiteFontSize) ||
+    websiteFontSize < 0.1 ||
+    websiteFontSize > 0.7 ||
+    typeof guiSize !== "number" ||
+    !Number.isFinite(guiSize) ||
+    guiSize < 0.1 ||
+    guiSize > 1 ||
     typeof fontSize !== "number" ||
     !Number.isFinite(fontSize) ||
     fontSize < 0.3 ||
@@ -251,6 +271,8 @@ export function parseTypingPreferences(value: string): TypingPreferences {
     allowIncorrectLastWord,
     fontSize,
     fontSizeScaleVersion: 2,
+    websiteFontSize,
+    guiSize,
     fontFamily: candidate.fontFamily as FontFamily,
     spellingDifficulty:
       candidate.spellingDifficulty as SpellingDifficulty,

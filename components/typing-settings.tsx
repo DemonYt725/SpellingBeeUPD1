@@ -38,10 +38,10 @@ interface SettingRowProps {
 
 function SettingRow({ title, description, children }: SettingRowProps) {
   return (
-    <section className="grid gap-5 border-b border-line py-6 sm:grid-cols-[minmax(0,1fr)_minmax(280px,34%)] sm:items-center">
+    <section className="grid gap-3 border-b border-line py-4 sm:grid-cols-[minmax(0,1fr)_minmax(280px,34%)] sm:items-center sm:gap-5 sm:py-6">
       <div>
         <h3 className="font-mono text-xs lowercase text-muted">{title}</h3>
-        <p className="mt-2 max-w-3xl text-sm leading-5 text-white">
+        <p className="mt-1 max-w-3xl text-xs leading-4 text-white sm:mt-2 sm:text-sm sm:leading-5">
           {description}
         </p>
       </div>
@@ -67,7 +67,7 @@ function OptionButtons<T extends string | number>({
           type="button"
           aria-pressed={value === option.value}
           onClick={() => onChange(option.value)}
-          className={`min-h-10 px-3 text-xs transition-colors ${
+          className={`min-h-8 px-2 text-[10px] transition-colors sm:min-h-10 sm:px-3 sm:text-xs ${
             value === option.value
               ? "bg-foreground text-background"
               : "text-muted hover:text-white"
@@ -128,13 +128,27 @@ export function TypingSettings({
       "Blind mode",
       "Hide incorrect-character highlighting while preserving accuracy statistics.",
     ) ||
-    matches("appearance", "Font size", "Change the size of the test words."    );
+    matches(
+      "appearance",
+      "Game text size",
+      "Adjust word size in Typing Test and Spelling Bee.",
+    ) ||
+    matches(
+      "appearance",
+      "Website font size",
+      "Scale text throughout the website. 0.3 is the default size.",
+    ) ||
+    matches(
+      "appearance",
+      "GUI size",
+      "Scale interface controls on desktop and mobile. 0.5 is the normal size.",
+    );
   const soundChoiceDescription =
     "Choose a click sound. Select any option to preview it.";
   const musicVolumeDescription =
     "Set the volume for the persistent YouTube music player.";
   const musicPlaylistDescription =
-    "Control the YouTube playlist from the compact player in the bottom-right corner.";
+    "Use the compact Music control to show the YouTube playlist.";
   const soundOptions = CLICK_SOUNDS.map((value) => ({
     value,
     label: value.replaceAll("-", " "),
@@ -220,11 +234,11 @@ export function TypingSettings({
         aria-expanded={expanded}
         aria-controls={`settings-${category}-content`}
         onClick={() => toggleCategory(category)}
-        className="category-toggle-button flex items-center gap-3 text-left text-4xl font-medium lowercase text-white sm:text-5xl"
+        className="category-toggle-button flex items-center gap-2 text-left text-2xl font-medium lowercase text-white sm:gap-3 sm:text-5xl"
       >
         <ChevronDown
           aria-hidden="true"
-          className={`size-8 text-muted transition-transform duration-300 ${
+          className={`size-5 text-muted transition-transform duration-300 sm:size-8 ${
             expanded ? "" : "-rotate-90"
           }`}
         />
@@ -257,14 +271,14 @@ export function TypingSettings({
 
       <nav
         aria-label="Settings categories"
-        className="sticky top-0 z-20 flex gap-1 overflow-x-auto rounded-md border border-line bg-surface px-2 py-2"
+        className="sticky top-0 z-20 grid grid-cols-2 gap-1 rounded-md border border-line bg-surface px-2 py-2 sm:flex sm:overflow-x-auto"
       >
         {categories.map(({ value, label, Icon }) => (
           <button
             key={value}
             type="button"
             onClick={() => scrollToCategory(value)}
-            className="flex min-h-9 shrink-0 items-center gap-2 px-3 font-mono text-[11px] lowercase text-muted transition-colors hover:bg-surface-raised hover:text-white"
+            className="flex min-h-9 w-full items-center justify-center gap-2 px-2 font-mono text-[11px] lowercase text-muted transition-colors hover:bg-surface-raised hover:text-white sm:w-auto sm:shrink-0 sm:justify-start sm:px-3"
           >
             <Icon aria-hidden="true" className="size-3.5" />
             {label}
@@ -294,7 +308,7 @@ export function TypingSettings({
         <section
           id="settings-behavior"
           aria-labelledby="settings-behavior-title"
-          className="scroll-mt-24 pt-10"
+          className="scroll-mt-24 pt-6 sm:pt-10"
         >
           <h2 id="settings-behavior-title">
             {categoryHeader("behavior", "behavior")}
@@ -377,7 +391,7 @@ export function TypingSettings({
         <section
           id="settings-input"
           aria-labelledby="settings-input-title"
-          className="scroll-mt-24 pt-10"
+          className="scroll-mt-24 pt-6 sm:pt-10"
         >
           <h2 id="settings-input-title">
             {categoryHeader("input", "input")}
@@ -435,7 +449,7 @@ export function TypingSettings({
         <section
           id="settings-sound"
           aria-labelledby="settings-sound-title"
-          className="scroll-mt-24 pt-10"
+          className="scroll-mt-24 pt-6 sm:pt-10"
         >
           <h2 id="settings-sound-title">
             {categoryHeader("sound", "sound")}
@@ -582,7 +596,7 @@ export function TypingSettings({
         <section
           id="settings-appearance"
           aria-labelledby="settings-appearance-title"
-          className="scroll-mt-24 pt-10"
+          className="scroll-mt-24 pt-6 sm:pt-10"
         >
           <h2 id="settings-appearance-title">
             {categoryHeader("appearance", "appearance")}
@@ -612,17 +626,87 @@ export function TypingSettings({
           )}
           {matches(
             "appearance",
-            "Font size",
-            "Change the size of the test words.",
+            "Website font size",
+            "Scale text throughout the website. 0.3 is the default size.",
           ) && (
             <SettingRow
-              title="Font size"
+              title="Website font size"
+              description="Scale text throughout the website. 0.3 is the default size."
+            >
+              <div className="flex items-center gap-4">
+                <input
+                  id="website-font-size"
+                  aria-label="Website font size"
+                  type="range"
+                  min="0.1"
+                  max="0.7"
+                  step="0.1"
+                  value={preferences.websiteFontSize}
+                  onChange={(event) =>
+                    onPreferenceChange(
+                      "websiteFontSize",
+                      Number(Number(event.target.value).toFixed(1)),
+                    )
+                  }
+                  className="w-full accent-accent"
+                />
+                <output
+                  htmlFor="website-font-size"
+                  className="w-10 text-right font-mono text-xs text-muted"
+                >
+                  {preferences.websiteFontSize.toFixed(1)}
+                </output>
+              </div>
+            </SettingRow>
+          )}
+          {matches(
+            "appearance",
+            "GUI size",
+            "Scale interface controls on desktop and mobile. 0.5 is the normal size.",
+          ) && (
+            <SettingRow
+              title="GUI size"
+              description="Scale interface controls on desktop and mobile. 0.5 is the normal size."
+            >
+              <div className="flex items-center gap-4">
+                <input
+                  id="gui-size"
+                  aria-label="GUI size"
+                  type="range"
+                  min="0.1"
+                  max="1"
+                  step="0.1"
+                  value={preferences.guiSize}
+                  onChange={(event) =>
+                    onPreferenceChange(
+                      "guiSize",
+                      Number(Number(event.target.value).toFixed(1)),
+                    )
+                  }
+                  className="w-full accent-accent"
+                />
+                <output
+                  htmlFor="gui-size"
+                  className="w-10 text-right font-mono text-xs text-muted"
+                >
+                  {preferences.guiSize.toFixed(1)}
+                </output>
+              </div>
+            </SettingRow>
+          )}
+          {matches(
+            "appearance",
+            "Game text size",
+            "Adjust word size in Typing Test and Spelling Bee.",
+          ) && (
+            <SettingRow
+              title="Game text size"
               description="Choose a size from 0.3 to 1.2. The default 0.5 keeps the current size."
             >
               <div className="flex items-center gap-4">
                 <input
-                  id="typing-font-size"
-                  aria-label="Typing text size"
+                  id="game-font-size"
+                  aria-label="Game text size"
                   type="range"
                   min="0.3"
                   max="1.2"
@@ -637,7 +721,7 @@ export function TypingSettings({
                   className="w-full accent-accent"
                 />
                 <output
-                  htmlFor="typing-font-size"
+                  htmlFor="game-font-size"
                   className="w-10 text-right font-mono text-xs text-muted"
                 >
                   {preferences.fontSize.toFixed(1)}

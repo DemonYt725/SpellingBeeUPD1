@@ -15,11 +15,13 @@ import {
   getFontColor,
   getGradientCss,
 } from "@/lib/visual-upgrades";
+import { useYouTubeMusicPlayer } from "@/components/youtube-music-player";
 import Link from "next/link";
 import { Suspense, useEffect } from "react";
 
 export function SiteNavigation() {
   const account = useAccount();
+  const musicPlayer = useYouTubeMusicPlayer();
   const { applications: colorApplications } = useColorApplications();
   const { applications } = useFontApplications();
   const { settings: gradientSettings } = useGradientSettings();
@@ -221,12 +223,12 @@ export function SiteNavigation() {
       <header className="relative z-40 border-b border-line bg-surface/90 backdrop-blur-md">
         <nav
           aria-label="Main navigation"
-          className="mx-auto flex min-h-16 w-full max-w-[1900px] flex-wrap items-center justify-between gap-4 px-5 py-2 sm:px-8 lg:px-10"
+          className="mx-auto flex min-h-16 w-full max-w-[1900px] flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3 sm:gap-4 sm:px-8 sm:py-2 lg:px-10"
         >
-          <div className="flex shrink-0 flex-col items-start gap-1">
+          <div className="flex min-w-0 shrink-0 flex-col items-start gap-1">
             <Link
               href="/"
-              className="text-xs font-semibold tracking-wide text-white transition-colors hover:text-accent sm:text-sm"
+              className="text-[11px] font-semibold tracking-wide text-white transition-colors hover:text-accent sm:text-sm"
             >
               Demon&apos;s Spelling Bee
             </Link>
@@ -237,45 +239,54 @@ export function SiteNavigation() {
               Update log
             </Link>
           </div>
-          <div className="flex items-center gap-2 text-xs sm:gap-5">
+          <div className="order-3 flex w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[11px] sm:order-none sm:w-auto sm:gap-5 sm:text-xs">
             <Link
               href="/"
-              className="hidden text-muted transition-colors hover:text-white sm:inline"
+              className="inline-flex min-h-8 items-center px-1 text-muted transition-colors hover:text-white sm:min-h-0 sm:px-0"
             >
               Home
             </Link>
             <Link
               href="/dictionary"
-              className="hidden text-muted transition-colors hover:text-white sm:inline"
+              className="inline-flex min-h-8 items-center px-1 text-muted transition-colors hover:text-white sm:min-h-0 sm:px-0"
             >
               Dictionary
             </Link>
             <Link
               href="/leaderboard"
-              className="text-muted transition-colors hover:text-white"
+              className="inline-flex min-h-8 items-center px-1 text-muted transition-colors hover:text-white sm:min-h-0 sm:px-0"
             >
               Leaderboard
             </Link>
             <Link
               href="/inventory"
-              className="text-muted transition-colors hover:text-white"
+              className="inline-flex min-h-8 items-center px-1 text-muted transition-colors hover:text-white sm:min-h-0 sm:px-0"
             >
               Inventory
             </Link>
             <Link
               href="/shop"
-              className="text-muted transition-colors hover:text-white"
+              className="inline-flex min-h-8 items-center px-1 text-muted transition-colors hover:text-white sm:min-h-0 sm:px-0"
             >
               Shop
             </Link>
             <Link
               href="/settings"
-              className="text-muted transition-colors hover:text-white"
+              className="inline-flex min-h-8 items-center px-1 text-muted transition-colors hover:text-white sm:min-h-0 sm:px-0"
             >
               Settings
             </Link>
+            {musicPlayer.playerHidden && (
+              <button
+                type="button"
+                onClick={musicPlayer.showPlayer}
+                className="inline-flex h-8 items-center border border-line px-2 text-[10px] text-muted sm:hidden"
+              >
+                Music
+              </button>
+            )}
           </div>
-          <div className="relative min-w-0">
+          <div className="relative order-2 ml-auto min-w-0 sm:order-none sm:ml-0">
             <AccountButton account={account} />
           </div>
         </nav>

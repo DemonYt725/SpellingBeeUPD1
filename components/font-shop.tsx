@@ -414,19 +414,19 @@ export function FontShop() {
   };
 
   return (
-    <main className="mx-auto w-full max-w-[1600px] px-5 pb-16 pt-8 sm:px-8 sm:pt-10">
+    <main className="mx-auto w-full max-w-[1600px] px-3 pb-8 pt-5 sm:px-8 sm:pb-16 sm:pt-10">
       <header className="border-b border-line pb-7">
         <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted">
           rewards
         </p>
-        <h1 className="mt-3 text-4xl font-medium text-white sm:text-5xl">
+        <h1 className="mt-2 text-3xl font-medium text-white sm:mt-3 sm:text-5xl">
           Shop
         </h1>
       </header>
 
       <nav
         aria-label="Shop categories"
-        className="sticky top-0 z-20 mt-6 flex gap-1 overflow-x-auto rounded-md border border-line bg-surface px-2 py-2"
+        className="sticky top-0 z-20 mt-4 flex gap-1 overflow-x-auto rounded-md border border-line bg-surface px-1.5 py-1.5 sm:mt-6 sm:px-2 sm:py-2"
       >
         <a
           href="#shop-crates"
@@ -461,7 +461,7 @@ export function FontShop() {
       <section
         id="shop-crates"
         aria-labelledby="shop-crates-title"
-        className="scroll-mt-24 pt-8"
+        className="scroll-mt-24 pt-5 sm:pt-8"
       >
         <h2 id="shop-crates-title">
           <button
@@ -471,11 +471,11 @@ export function FontShop() {
             onClick={() =>
               setExpanded((value) => ({ ...value, crates: !value.crates }))
             }
-            className="category-toggle-button flex items-center gap-3 text-left text-4xl font-medium lowercase text-white sm:text-5xl"
+            className="category-toggle-button flex items-center gap-2 text-left text-2xl font-medium lowercase text-white sm:gap-3 sm:text-5xl"
           >
             <ChevronDown
               aria-hidden="true"
-              className={`size-8 text-muted transition-transform duration-300 ${
+              className={`size-5 text-muted transition-transform duration-300 sm:size-8 ${
                 expanded.crates ? "" : "-rotate-90"
               }`}
             />
@@ -491,7 +491,7 @@ export function FontShop() {
           }`}
         >
           <div className="min-h-0 overflow-hidden">
-            <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-4 grid gap-2 sm:mt-6 sm:gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {(
                 [
                   {
@@ -518,14 +518,14 @@ export function FontShop() {
                 return (
                   <article
                     key={kind}
-                    className="flex min-h-64 flex-col border border-line bg-surface p-6"
+                    className="flex min-h-0 flex-col border border-line bg-surface p-3 sm:min-h-64 sm:p-6"
                   >
                     <div className="flex items-start justify-between gap-4">
                       <div>
                         <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted">
                           {number}
                         </p>
-                        <h3 className="mt-3 text-2xl font-medium text-white">
+                        <h3 className="mt-2 text-lg font-medium text-white sm:mt-3 sm:text-2xl">
                           {title}
                         </h3>
                       </div>
@@ -536,19 +536,19 @@ export function FontShop() {
                         }`}
                       />
                     </div>
-                    <p className="mt-3 text-sm leading-6 text-muted">
+                    <p className="mt-2 text-xs leading-5 text-muted sm:mt-3 sm:text-sm sm:leading-6">
                       {description}
                     </p>
-                    <div className="mt-auto flex flex-wrap items-center justify-between gap-4 pt-7">
-                      <span className="flex items-center gap-2 font-mono text-sm text-amber-300">
-                        <Coins aria-hidden="true" className="size-4" />
+                    <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-4 sm:gap-4 sm:pt-7">
+                      <span className="flex items-center gap-1.5 font-mono text-xs text-amber-300 sm:gap-2 sm:text-sm">
+                        <Coins aria-hidden="true" className="size-3.5 sm:size-4" />
                         1,000 coins
                       </span>
                       <button
                         type="button"
                         onClick={() => void buyCrate(kind)}
                         disabled={disabled}
-                        className="min-h-10 border border-line-strong bg-surface-raised px-4 text-xs text-white transition-colors hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-45"
+                        className="min-h-8 border border-line-strong bg-surface-raised px-2.5 text-[10px] text-white transition-colors hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-10 sm:px-4 sm:text-xs"
                       >
                         {purchasePending
                           ? "Opening..."
@@ -572,7 +572,7 @@ export function FontShop() {
       <section
         id="shop-visual-upgrades"
         aria-labelledby="shop-visual-upgrades-title"
-        className="scroll-mt-24 pt-10"
+        className="scroll-mt-24 pt-6 sm:pt-10"
       >
         <h2 id="shop-visual-upgrades-title">
           <button
@@ -582,11 +582,11 @@ export function FontShop() {
             onClick={() =>
               setExpanded((value) => ({ ...value, upgrades: !value.upgrades }))
             }
-            className="category-toggle-button flex items-center gap-3 text-left text-4xl font-medium lowercase text-white sm:text-5xl"
+            className="category-toggle-button flex items-center gap-2 text-left text-2xl font-medium lowercase text-white sm:gap-3 sm:text-5xl"
           >
             <ChevronDown
               aria-hidden="true"
-              className={`size-8 text-muted transition-transform duration-300 ${
+              className={`size-5 text-muted transition-transform duration-300 sm:size-8 ${
                 expanded.upgrades ? "" : "-rotate-90"
               }`}
             />
@@ -610,18 +610,18 @@ export function FontShop() {
                 Could not load upgrade status: {inventoryError}
               </p>
             )}
-            <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-4 grid gap-2 sm:mt-6 sm:gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {upgradeCards.map((upgrade) => (
                 <article
                   key={upgrade.code}
-                  className="flex min-h-64 flex-col border border-line bg-surface p-6"
+                  className="flex min-h-0 flex-col border border-line bg-surface p-3 sm:min-h-64 sm:p-6"
                 >
                   <div className="flex items-start justify-between gap-4">
                     <div>
                       <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted">
                         permanent upgrade
                       </p>
-                      <h3 className="mt-3 text-xl font-medium text-white">
+                      <h3 className="mt-2 text-base font-medium text-white sm:mt-3 sm:text-xl">
                         {upgrade.title}
                       </h3>
                     </div>
@@ -630,16 +630,16 @@ export function FontShop() {
                       className="size-5 text-fuchsia-400"
                     />
                   </div>
-                  <p className="mt-3 text-sm leading-6 text-muted">
+                  <p className="mt-2 text-xs leading-5 text-muted sm:mt-3 sm:text-sm sm:leading-6">
                     {upgrade.description}
                   </p>
-                  <div className="mt-auto flex flex-wrap items-center justify-between gap-4 pt-7">
-                    <span className="flex items-center gap-2 font-mono text-sm text-amber-300">
+                  <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-4 sm:gap-4 sm:pt-7">
+                    <span className="flex items-center gap-1.5 font-mono text-xs text-amber-300 sm:gap-2 sm:text-sm">
                       {upgrade.unlocked ? (
                         "Unlocked"
                       ) : (
                         <>
-                          <Coins aria-hidden="true" className="size-4" />
+                          <Coins aria-hidden="true" className="size-3.5 sm:size-4" />
                           {upgrade.price.toLocaleString()} coins
                         </>
                       )}
@@ -661,7 +661,7 @@ export function FontShop() {
                           inventoryLoading ||
                           upgradeStateUserId !== userId
                         }
-                        className="min-h-10 border border-line-strong bg-surface-raised px-4 text-xs text-white transition-colors hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-45"
+                        className="min-h-8 border border-line-strong bg-surface-raised px-2.5 text-[10px] text-white transition-colors hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-10 sm:px-4 sm:text-xs"
                       >
                         {upgradePending === upgrade.code
                           ? "Purchasing..."
@@ -686,7 +686,7 @@ export function FontShop() {
       <section
         id="shop-event-items"
         aria-labelledby="shop-event-items-title"
-        className="scroll-mt-24 pt-10"
+        className="scroll-mt-24 pt-6 sm:pt-10"
       >
         <h2 id="shop-event-items-title">
           <button
@@ -699,11 +699,11 @@ export function FontShop() {
                 eventItems: !value.eventItems,
               }))
             }
-            className="category-toggle-button flex items-center gap-3 text-left text-4xl font-medium lowercase text-white sm:text-5xl"
+            className="category-toggle-button flex items-center gap-2 text-left text-2xl font-medium lowercase text-white sm:gap-3 sm:text-5xl"
           >
             <ChevronDown
               aria-hidden="true"
-              className={`size-8 text-muted transition-transform duration-300 ${
+              className={`size-5 text-muted transition-transform duration-300 sm:size-8 ${
                 expanded.eventItems ? "" : "-rotate-90"
               }`}
             />
@@ -719,13 +719,13 @@ export function FontShop() {
           }`}
         >
           <div className="min-h-0 overflow-hidden">
-            <article className="gradient-ui-panel mt-6 w-full border border-line bg-surface p-5 sm:p-7 lg:max-w-[50%]">
+            <article className="gradient-ui-panel mt-4 w-full border border-line bg-surface p-3 sm:mt-6 sm:p-7 lg:max-w-[50%]">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-emerald-300">
                     holiday bundle · free
                   </p>
-                  <h3 className="mt-2 text-2xl font-medium text-white">
+                  <h3 className="mt-2 text-lg font-medium text-white sm:text-2xl">
                     Christmas bundle
                   </h3>
                   <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">

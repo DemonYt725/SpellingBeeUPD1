@@ -104,6 +104,11 @@ const releases: Release[] = [
       "Added more features to the admin panel",
     ],
   },
+  {
+    version: "2.3.1",
+    date: "12/25/26",
+    items: ["Added mobile support"],
+  },
 ];
 
 export function UpdateLog() {
@@ -113,14 +118,14 @@ export function UpdateLog() {
 
   return (
     <div className="mt-8 space-y-5">
-      {releases.map((release) => {
+      {releases.slice().reverse().map((release) => {
         const isExpanded = expanded[release.version];
         const contentId = `update-log-${release.version.replace(/\./g, "-")}`;
 
         return (
           <section
             key={release.version}
-            className="border border-line bg-surface p-5 sm:p-7"
+            className="border border-line bg-surface p-3 sm:p-7"
           >
             <h2>
               <button
@@ -133,18 +138,18 @@ export function UpdateLog() {
                     [release.version]: !current[release.version],
                   }))
                 }
-                className="flex w-full items-center gap-3 text-left"
+                className="flex w-full items-center gap-2 text-left sm:gap-3"
               >
                 <ChevronDown
                   aria-hidden="true"
-                  className={`size-5 shrink-0 text-muted transition-transform duration-300 ${
+                  className={`size-4 shrink-0 text-muted transition-transform duration-300 sm:size-5 ${
                     isExpanded ? "" : "-rotate-90"
                   }`}
                 />
-                <span className="text-xl font-semibold text-white">
+                <span className="text-base font-semibold text-white sm:text-xl">
                   Update {release.version}
                 </span>
-                <span className="font-mono text-xs text-muted">
+                <span className="font-mono text-[10px] text-muted sm:text-xs">
                   - {release.date}
                 </span>
               </button>
@@ -159,7 +164,7 @@ export function UpdateLog() {
             >
               <div className="min-h-0 overflow-hidden">
                 <div className="mt-5 border-t border-line pt-4">
-                  <ul className="list-disc space-y-2 pl-5 text-sm leading-6 text-muted">
+                  <ul className="list-disc space-y-1.5 pl-4 text-xs leading-5 text-muted sm:space-y-2 sm:pl-5 sm:text-sm sm:leading-6">
                     {release.items.map((item) => (
                       <li key={item}>{item}</li>
                     ))}
@@ -169,7 +174,7 @@ export function UpdateLog() {
                       <h3 className="font-mono text-xs uppercase tracking-[0.14em] text-accent">
                         {section.title}
                       </h3>
-                      <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-6 text-muted">
+                      <ul className="mt-3 list-disc space-y-1.5 pl-4 text-xs leading-5 text-muted sm:space-y-2 sm:pl-5 sm:text-sm sm:leading-6">
                         {section.items.map((item) => (
                           <li key={item}>{item}</li>
                         ))}

@@ -32,6 +32,7 @@ import {
   useCallback,
   useRef,
   useState,
+  type ChangeEvent,
   type KeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type CSSProperties,
@@ -237,7 +238,9 @@ export function MonkeytypeGame({
   );
 
   useEffect(() => {
-    inputRef.current?.focus({ preventScroll: true });
+    if (window.matchMedia("(pointer: fine)").matches) {
+      inputRef.current?.focus({ preventScroll: true });
+    }
   }, []);
 
   useEffect(() => {
@@ -511,6 +514,15 @@ export function MonkeytypeGame({
     }
   };
 
+  const handleMobileInput = (
+    event: ChangeEvent<HTMLInputElement>,
+  ) => {
+    for (const character of event.currentTarget.value) {
+      handleCharacter(character);
+      activityCountRef.current += 1;
+    }
+  };
+
   const handleBoardClick = (event: ReactMouseEvent<HTMLDivElement>) => {
     if (
       event.target instanceof Element &&
@@ -606,7 +618,6 @@ export function MonkeytypeGame({
             ? "color-text-scope"
             : ""
       }`}
-      onClick={handleBoardClick}
       aria-label="Typing Test continuous typing challenge"
       style={
         activeGradient
@@ -629,17 +640,16 @@ export function MonkeytypeGame({
         className="sr-only"
         type="text"
         value=""
-        readOnly
         autoComplete="off"
         autoCapitalize="none"
         autoCorrect="off"
         spellCheck={false}
         onKeyDown={handleKeyDown}
+        onChange={handleMobileInput}
         onFocus={() => setIsFocused(true)}
         onBlur={() => setIsFocused(false)}
         onPaste={(event) => event.preventDefault()}
         onCut={(event) => event.preventDefault()}
-        onBeforeInput={(event) => event.preventDefault()}
         onDrop={(event) => event.preventDefault()}
       />
 
@@ -684,8 +694,9 @@ export function MonkeytypeGame({
 
       <div
         ref={containerRef}
-        className="relative h-[5.25em] overflow-hidden pr-3"
+        className="relative h-[5.25em] cursor-text overflow-hidden pr-3"
         aria-label="Continuous typing text"
+        onClick={handleBoardClick}
         style={{
           fontFamily: getFontFamilyStack(activeFont),
           fontSize: `clamp(${24 * (preferences.fontSize / 0.5)}px, ${3.75 * (preferences.fontSize / 0.5)}vw, ${30 * (preferences.fontSize / 0.5)}px)`,
@@ -759,11 +770,11 @@ export function MonkeytypeGame({
 
       <p
         id="monkeytype-instructions"
-        className="mt-8 text-center font-mono text-[10px] uppercase tracking-[0.16em] text-muted"
+        className="mt-4 text-center font-mono text-[10px] uppercase tracking-[0.16em] text-muted sm:mt-8"
       >
         {isFocused
           ? "keyboard capture active"
-          : "click the text to focus"}
+          : "tap the text to start typing"}
       </p>
     </div>
     </>

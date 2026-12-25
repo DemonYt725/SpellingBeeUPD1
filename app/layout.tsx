@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { SiteNavigation } from "@/components/site-navigation";
+import { SiteDisplaySettings } from "@/components/site-display-settings";
 import { YouTubeMusicPlayerProvider } from "@/components/youtube-music-player";
 import "./globals.css";
 
@@ -26,6 +27,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full`}
     >
       <body className="min-h-full">
+        <SiteDisplaySettings />
         <YouTubeMusicPlayerProvider>
           <SiteNavigation />
           {children}
