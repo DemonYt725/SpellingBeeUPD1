@@ -223,12 +223,20 @@ export function SiteNavigation() {
           aria-label="Main navigation"
           className="mx-auto flex min-h-16 w-full max-w-[1900px] flex-wrap items-center justify-between gap-4 px-5 py-2 sm:px-8 lg:px-10"
         >
-          <Link
-            href="/"
-            className="shrink-0 text-xs font-semibold tracking-wide text-white transition-colors hover:text-accent sm:text-sm"
-          >
-            Demon&apos;s Spelling Bee
-          </Link>
+          <div className="flex shrink-0 flex-col items-start gap-1">
+            <Link
+              href="/"
+              className="text-xs font-semibold tracking-wide text-white transition-colors hover:text-accent sm:text-sm"
+            >
+              Demon&apos;s Spelling Bee
+            </Link>
+            <Link
+              href="/log"
+              className="inline-flex h-6 items-center border border-accent/40 bg-accent/10 px-2 font-mono text-[9px] uppercase tracking-[0.12em] text-accent transition-colors hover:border-accent hover:bg-accent/20"
+            >
+              Update log
+            </Link>
+          </div>
           <div className="flex items-center gap-2 text-xs sm:gap-5">
             <Link
               href="/"

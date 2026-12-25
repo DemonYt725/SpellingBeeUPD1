@@ -65,6 +65,8 @@ export interface BannedPlayer {
   wpm: number;
   word: string;
   banned_at: string;
+  is_admin: boolean;
+  is_owner: boolean;
 }
 
 export interface BannedPlayersPage {
@@ -77,6 +79,17 @@ export interface AutoBanThresholdOverride {
   username: string;
   threshold_wpm: number;
   updated_at: string;
+}
+
+export interface AdminUser {
+  user_id: string;
+  username: string;
+  created_at: string;
+}
+
+export interface AdminCoinGrantStatus {
+  granted_today: number;
+  remaining_today: number;
 }
 
 export interface LeaderboardEntry {
@@ -422,6 +435,25 @@ export interface Database {
           p_page: number;
         };
         Returns: BannedPlayersPage;
+      };
+      get_current_admin_status: {
+        Args: Record<string, never>;
+        Returns: boolean;
+      };
+      get_admin_users: {
+        Args: Record<string, never>;
+        Returns: AdminUser[];
+      };
+      admin_set_user_admin: {
+        Args: {
+          p_username: string;
+          p_is_admin: boolean;
+        };
+        Returns: boolean;
+      };
+      get_admin_coin_grant_status: {
+        Args: Record<string, never>;
+        Returns: AdminCoinGrantStatus;
       };
       admin_unban_player: {
         Args: {

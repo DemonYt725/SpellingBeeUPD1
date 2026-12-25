@@ -12,6 +12,8 @@ import {
   type OnlinePlayers,
 } from "@/hooks/use-online-players";
 import type {
+  AdminCoinGrantStatus,
+  AdminUser,
   AutoBanThresholdOverride,
   BannedPlayersPage,
 } from "@/lib/supabase/types";
@@ -107,9 +109,17 @@ function OwnerPanel({
   const [open, setOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [data, setData] = useState<BannedPlayersPage | null>(null);
+  const [adminUsers, setAdminUsers] = useState<AdminUser[] | null>(null);
+  const [adminListError, setAdminListError] = useState<string | null>(null);
+  const [adminActionError, setAdminActionError] = useState<string | null>(null);
+  const [adminUsername, setAdminUsername] = useState("");
+  const [adminSubmitting, setAdminSubmitting] = useState(false);
+  const [removingAdminId, setRemovingAdminId] = useState<string | null>(null);
   const [thresholdOverrides, setThresholdOverrides] = useState<
     AutoBanThresholdOverride[] | null
   >(null);
+  const [coinGrantStatus, setCoinGrantStatus] =
+    useState<AdminCoinGrantStatus | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -125,12 +135,44 @@ function OwnerPanel({
   const [thresholdUsername, setThresholdUsername] = useState("");
   const [thresholdWpm, setThresholdWpm] = useState("400");
   const [thresholdSubmitting, setThresholdSubmitting] = useState(false);
+  const isOwner = account.profile?.is_owner === true;
   const [unbanUsername, setUnbanUsername] = useState<string | null>(null);
   const [unbanConfirmation, setUnbanConfirmation] = useState<
     Record<string, string>
   >({});
   const getBannedPlayers = account.getBannedPlayers;
   const getAutoBanThresholdOverrides = account.getAutoBanThresholdOverrides;
+  const getAdminUsers = account.getAdminUsers;
+  const getAdminCoinGrantStatus = account.getAdminCoinGrantStatus;
+
+  const loadAdminUsers = useCallback(async () => {
+    setAdminListError(null);
+
+    try {
+      setAdminUsers(await getAdminUsers());
+    } catch (caughtError) {
+      setAdminListError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "Unable to load administrators.",
+      );
+    }
+  }, [getAdminUsers]);
+
+  const loadCoinGrantStatus = useCallback(async () => {
+    setCoinGrantError(null);
+
+    try {
+      setCoinGrantStatus(await getAdminCoinGrantStatus());
+    } catch (caughtError) {
+      setCoinGrantStatus(null);
+      setCoinGrantError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "Unable to load the daily coin grant limit.",
+      );
+    }
+  }, [getAdminCoinGrantStatus]);
 
   const loadThresholdOverrides = useCallback(async () => {
     setThresholdError(null);
@@ -227,14 +269,64 @@ function OwnerPanel({
         `Granted ${amount.toLocaleString()} coins to ${coinGrantUsername}.`,
       );
       setCoinGrantUsername("");
+      await loadCoinGrantStatus();
     } catch (caughtError) {
-      setCoinGrantError(
+      const grantError =
         caughtError instanceof Error
           ? caughtError.message
-          : "Unable to grant coins to this player.",
+          : "Unable to grant coins to this player.";
+      await loadCoinGrantStatus();
+      setCoinGrantError(
+        grantError,
       );
     } finally {
       setCoinGrantSubmitting(false);
+    }
+  };
+
+  const handleAddAdmin = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setAdminActionError(null);
+    setAdminSubmitting(true);
+
+    try {
+      const saved = await account.setUserAdmin(adminUsername, true);
+      if (!saved) {
+        throw new Error("No player has that exact username.");
+      }
+
+      setAdminUsername("");
+      await loadAdminUsers();
+    } catch (caughtError) {
+      setAdminActionError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "Unable to add this administrator.",
+      );
+    } finally {
+      setAdminSubmitting(false);
+    }
+  };
+
+  const handleRemoveAdmin = async (admin: AdminUser) => {
+    setAdminActionError(null);
+    setRemovingAdminId(admin.user_id);
+
+    try {
+      const removed = await account.setUserAdmin(admin.username, false);
+      if (!removed) {
+        throw new Error("This administrator no longer exists.");
+      }
+
+      await loadAdminUsers();
+    } catch (caughtError) {
+      setAdminActionError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "Unable to remove this administrator.",
+      );
+    } finally {
+      setRemovingAdminId(null);
     }
   };
 
@@ -288,7 +380,7 @@ function OwnerPanel({
     }
   };
 
-  if (!account.profile?.is_owner) {
+  if (!account.isAdmin) {
     return null;
   }
 
@@ -301,11 +393,19 @@ function OwnerPanel({
           setPage(1);
           void loadPage(1);
           void loadThresholdOverrides();
+          void loadCoinGrantStatus();
+          if (isOwner) {
+            void loadAdminUsers();
+          }
         }}
         className="mt-4 flex h-10 w-full items-center justify-center gap-2 border border-yellow-400/40 text-xs text-yellow-300"
       >
-        <Crown aria-hidden="true" className="size-4" />
-        Owner panel
+        {isOwner ? (
+          <Crown aria-hidden="true" className="size-4" />
+        ) : (
+          <Users aria-hidden="true" className="size-4" />
+        )}
+        {isOwner ? "Owner panel" : "Admin panel"}
       </button>
 
       {open && createPortal(
@@ -315,7 +415,7 @@ function OwnerPanel({
         >
           <div
             role="dialog"
-            aria-label="Owner panel"
+            aria-label={isOwner ? "Owner panel" : "Admin panel"}
             aria-modal="true"
             className="flex max-h-[calc(100dvh-2.5rem)] w-full max-w-5xl flex-col gap-3 overflow-y-auto md:flex-row md:overflow-visible"
             onClick={(event) => event.stopPropagation()}
@@ -366,9 +466,13 @@ function OwnerPanel({
             >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <Crown aria-hidden="true" className="size-5 text-yellow-300" />
+                {isOwner ? (
+                  <Crown aria-hidden="true" className="size-5 text-yellow-300" />
+                ) : (
+                  <Users aria-hidden="true" className="size-5 text-yellow-300" />
+                )}
                 <h2 className="text-lg font-semibold text-white">
-                  Owner panel
+                  {isOwner ? "Owner panel" : "Admin panel"}
                 </h2>
               </div>
               <button
@@ -458,9 +562,105 @@ function OwnerPanel({
               </p>
             ) : null}
 
+            {isOwner && (
+              <>
+                <p className="mt-6 font-mono text-[10px] uppercase tracking-[0.18em] text-yellow-300">
+                  Administrators
+                </p>
+                <p className="mt-2 text-xs leading-5 text-muted">
+                  Only the owner can add or remove administrators. Admins
+                  cannot ban or unban other administrators.
+                </p>
+                <form
+                  onSubmit={handleAddAdmin}
+                  className="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]"
+                >
+                  <label className="min-w-0">
+                    <span className="sr-only">
+                      Exact username to make an administrator
+                    </span>
+                    <input
+                      type="text"
+                      value={adminUsername}
+                      onChange={(event) => setAdminUsername(event.target.value)}
+                      autoComplete="off"
+                      placeholder="Type the exact username"
+                      className="h-10 w-full border border-line bg-background px-3 text-xs text-white outline-none focus:border-yellow-300"
+                    />
+                  </label>
+                  <button
+                    type="submit"
+                    disabled={
+                      adminSubmitting ||
+                      !adminUsername ||
+                      adminUsername.trim() !== adminUsername
+                    }
+                    className="h-10 border border-yellow-400/40 px-4 text-xs text-yellow-300 disabled:opacity-40"
+                  >
+                    {adminSubmitting ? "Saving..." : "Make administrator"}
+                  </button>
+                </form>
+                {adminActionError && (
+                  <p role="alert" className="mt-3 text-xs text-red-400">
+                    {adminActionError}
+                  </p>
+                )}
+                {adminListError && (
+                  <p role="alert" className="mt-3 text-xs text-red-400">
+                    {adminListError}
+                  </p>
+                )}
+                {adminUsers && adminUsers.length > 0 ? (
+                  <div className="mt-4 grid gap-px bg-line sm:grid-cols-2">
+                    {adminUsers.map((admin) => (
+                      <div
+                        key={admin.user_id}
+                        className="flex items-center justify-between gap-3 bg-surface p-3"
+                      >
+                        <Link
+                          href={`/profile/${encodeURIComponent(admin.username)}`}
+                          className="truncate text-xs font-semibold text-white hover:text-accent hover:underline"
+                        >
+                          {admin.username}
+                        </Link>
+                        <button
+                          type="button"
+                          disabled={removingAdminId !== null}
+                          onClick={() => void handleRemoveAdmin(admin)}
+                          className="shrink-0 text-xs text-red-300 hover:text-red-200 disabled:opacity-40"
+                        >
+                          {removingAdminId === admin.user_id
+                            ? "Removing..."
+                            : "Remove"}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : adminUsers && !adminListError ? (
+                  <p className="mt-4 text-xs text-muted">
+                    No administrators yet.
+                  </p>
+                ) : null}
+              </>
+            )}
+
             <p className="mt-6 font-mono text-[10px] uppercase tracking-[0.18em] text-yellow-300">
               Grant coins
             </p>
+            <div className="mt-2 flex items-center justify-between gap-3 text-xs text-muted">
+              <p aria-live="polite">
+                {coinGrantStatus
+                  ? `${coinGrantStatus.granted_today.toLocaleString()} granted today · ${coinGrantStatus.remaining_today.toLocaleString()} of 10,000 remaining (UTC)`
+                  : "Daily grant allowance unavailable"}
+              </p>
+              <button
+                type="button"
+                onClick={() => void loadCoinGrantStatus()}
+                className="shrink-0 text-accent hover:text-white"
+              >
+                Refresh
+              </button>
+            </div>
             <form
               onSubmit={handleCoinGrant}
               className="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_8rem_auto]"
@@ -489,7 +689,14 @@ function OwnerPanel({
                   className="h-10 w-full border border-line bg-background px-3 text-xs text-white outline-none focus:border-yellow-300"
                 >
                   {[250, 500, 1000, 2500].map((amount) => (
-                    <option key={amount} value={amount}>
+                    <option
+                      key={amount}
+                      value={amount}
+                      disabled={
+                        coinGrantStatus === null ||
+                        amount > coinGrantStatus.remaining_today
+                      }
+                    >
                       {amount.toLocaleString()} coins
                     </option>
                   ))}
@@ -499,6 +706,8 @@ function OwnerPanel({
                 type="submit"
                 disabled={
                   coinGrantSubmitting ||
+                  coinGrantStatus === null ||
+                  coinGrantAmount > coinGrantStatus.remaining_today ||
                   !coinGrantUsername ||
                   coinGrantUsername.trim() !== coinGrantUsername
                 }
@@ -565,46 +774,65 @@ function OwnerPanel({
             <div className="mt-4 grid gap-px bg-line sm:grid-cols-2">
               {data?.items.map((item) => (
                 <div key={item.username} className="bg-surface p-4">
-                  <Link
-                    href={`/profile/${encodeURIComponent(item.username)}`}
-                    className="text-sm font-semibold text-white hover:text-accent hover:underline"
-                  >
-                    {item.username}
-                  </Link>
+                  <div className="flex items-center justify-between gap-2">
+                    <Link
+                      href={`/profile/${encodeURIComponent(item.username)}`}
+                      className="truncate text-sm font-semibold text-white hover:text-accent hover:underline"
+                    >
+                      {item.username}
+                    </Link>
+                    {item.is_owner ? (
+                      <span className="font-mono text-[9px] uppercase text-yellow-300">
+                        Owner
+                      </span>
+                    ) : item.is_admin ? (
+                      <span className="font-mono text-[9px] uppercase text-yellow-300">
+                        Admin
+                      </span>
+                    ) : null}
+                  </div>
                   <p className="mt-2 text-xs text-muted">
                     {formatMetric(item.wpm)} WPM · {item.word}
                   </p>
-                  <label className="mt-4 block">
-                    <span className="sr-only">
-                      Type {item.username} to confirm unban
-                    </span>
-                    <input
-                      type="text"
-                      value={unbanConfirmation[item.username] ?? ""}
-                      onChange={(event) =>
-                        setUnbanConfirmation((current) => ({
-                          ...current,
-                          [item.username]: event.target.value,
-                        }))
-                      }
-                      autoComplete="off"
-                      placeholder={`Type ${item.username} to unban`}
-                      className="h-9 w-full border border-line bg-background px-3 text-xs text-white outline-none focus:border-emerald-400"
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    disabled={
-                      unbanUsername !== null ||
-                      unbanConfirmation[item.username] !== item.username
-                    }
-                    onClick={() => void handleUnban(item.username)}
-                    className="mt-2 h-9 w-full border border-emerald-500/50 text-xs text-emerald-300 disabled:opacity-40"
-                  >
-                    {unbanUsername === item.username
-                      ? "Unbanning..."
-                      : "Unban player"}
-                  </button>
+                  {!isOwner && (item.is_admin || item.is_owner) ? (
+                    <p className="mt-4 text-xs text-muted">
+                      Only the owner can unban administrators.
+                    </p>
+                  ) : (
+                    <>
+                      <label className="mt-4 block">
+                        <span className="sr-only">
+                          Type {item.username} to confirm unban
+                        </span>
+                        <input
+                          type="text"
+                          value={unbanConfirmation[item.username] ?? ""}
+                          onChange={(event) =>
+                            setUnbanConfirmation((current) => ({
+                              ...current,
+                              [item.username]: event.target.value,
+                            }))
+                          }
+                          autoComplete="off"
+                          placeholder={`Type ${item.username} to unban`}
+                          className="h-9 w-full border border-line bg-background px-3 text-xs text-white outline-none focus:border-emerald-400"
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        disabled={
+                          unbanUsername !== null ||
+                          unbanConfirmation[item.username] !== item.username
+                        }
+                        onClick={() => void handleUnban(item.username)}
+                        className="mt-2 h-9 w-full border border-emerald-500/50 text-xs text-emerald-300 disabled:opacity-40"
+                      >
+                        {unbanUsername === item.username
+                          ? "Unbanning..."
+                          : "Unban player"}
+                      </button>
+                    </>
+                  )}
                 </div>
               ))}
             </div>
@@ -906,7 +1134,7 @@ export function BanBlocker({ account }: { account: Account }) {
               </p>
             </div>
             <a
-              href="https://discord.gg/zFkwVgCX8c"
+              href="https://discord.gg/6PxySpnXpu"
               target="_blank"
               rel="noopener noreferrer"
               className="mt-6 flex h-11 items-center justify-center bg-indigo-500 text-xs font-semibold text-white transition-colors hover:bg-indigo-400"
@@ -974,6 +1202,14 @@ export function AccountButton({ account }: { account: Account }) {
   return (
     <>
       <div className="flex items-center gap-1">
+        <a
+          href="https://discord.gg/6PxySpnXpu"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex h-11 items-center border border-indigo-400/40 bg-indigo-500/10 px-3 text-xs font-semibold text-indigo-200 transition-colors hover:border-indigo-300 hover:bg-indigo-500/20"
+        >
+          Join Discord server
+        </a>
         <div className="flex flex-col items-end">
           <Link
             href={`/profile/${encodeURIComponent(account.profile.username)}`}

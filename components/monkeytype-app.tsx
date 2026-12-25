@@ -263,7 +263,7 @@ export function MonkeytypeApp() {
               }}
               className={`flex h-9 items-center gap-2 px-4 transition-colors ${
                 displayedMode === "typing"
-                  ? "bg-surface-raised text-white"
+                  ? "bg-accent/10 text-accent ring-2 ring-inset ring-accent"
                   : "text-muted hover:text-white"
               }`}
             >
@@ -280,7 +280,7 @@ export function MonkeytypeApp() {
               }}
               className={`flex h-9 items-center gap-2 px-4 transition-colors ${
                 displayedMode === "spelling"
-                  ? "bg-surface-raised text-white"
+                  ? "bg-accent/10 text-accent ring-2 ring-inset ring-accent"
                   : "text-muted hover:text-white"
               }`}
             >
@@ -307,7 +307,7 @@ export function MonkeytypeApp() {
               onClick={() => selectMode("time")}
               className={`flex h-9 items-center gap-2 px-4 transition-colors ${
                 testMode === "time"
-                  ? "bg-surface-raised text-white"
+                  ? "bg-accent/10 text-accent ring-2 ring-inset ring-accent"
                   : "text-muted hover:text-white"
               }`}
             >
@@ -320,7 +320,7 @@ export function MonkeytypeApp() {
               onClick={() => selectMode("words")}
               className={`flex h-9 items-center gap-2 px-4 transition-colors ${
                 testMode === "words"
-                  ? "bg-surface-raised text-white"
+                  ? "bg-accent/10 text-accent ring-2 ring-inset ring-accent"
                   : "text-muted hover:text-white"
               }`}
             >
@@ -336,7 +336,7 @@ export function MonkeytypeApp() {
                 onClick={() => setAmount(value)}
                 className={`h-9 min-w-10 px-3 transition-colors ${
                   amount === value
-                    ? "text-accent"
+                    ? "bg-accent/10 text-accent ring-2 ring-inset ring-accent"
                     : "text-muted hover:text-white"
                 }`}
               >
@@ -362,7 +362,7 @@ export function MonkeytypeApp() {
                     }}
                     className={`h-9 px-3 capitalize transition-colors ${
                       preferences.spellingDifficulty === difficulty
-                        ? "text-accent"
+                        ? "bg-accent/10 text-accent ring-2 ring-inset ring-accent"
                         : "text-muted hover:text-white"
                     }`}
                   >

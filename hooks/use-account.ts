@@ -2,6 +2,8 @@
 
 import { supabase } from "@/lib/supabase/client";
 import type {
+  AdminCoinGrantStatus,
+  AdminUser,
   ActiveBan,
   AutoBanThresholdOverride,
   BadgeCode,
@@ -99,6 +101,7 @@ export function useAccount() {
   const [coinBalance, setCoinBalance] = useState<number | null>(null);
   const [coinBalanceError, setCoinBalanceError] = useState<string | null>(null);
   const [ban, setBan] = useState<ActiveBan | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [banCheckLoading, setBanCheckLoading] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -165,6 +168,17 @@ export function useAccount() {
     setBan(data as ActiveBan | null);
   }, []);
 
+  const refreshAdminStatus = useCallback(async () => {
+    const { data, error: adminStatusError } =
+      await supabase.schema("public").rpc("get_current_admin_status", {});
+
+    if (adminStatusError) {
+      throw adminStatusError;
+    }
+
+    setIsAdmin(data);
+  }, []);
+
   const refreshAccount = useCallback(
     async (nextSession: Session | null) => {
       setSession(nextSession);
@@ -173,6 +187,7 @@ export function useAccount() {
       setCoinBalance(null);
       setCoinBalanceError(null);
       setBan(null);
+      setIsAdmin(false);
       setError(null);
       setBanCheckLoading(Boolean(nextSession?.user.id));
 
@@ -183,6 +198,7 @@ export function useAccount() {
             refreshProfile(nextSession.user.id),
             refreshStats(nextSession.user.id),
             refreshBan(),
+            refreshAdminStatus(),
           ]);
         } catch {
           try {
@@ -199,6 +215,7 @@ export function useAccount() {
               refreshProfile(nextSession.user.id),
               refreshStats(nextSession.user.id),
               refreshBan(),
+              refreshAdminStatus(),
             ]);
           } catch (repairCaughtError) {
             setError(formatSupabaseError(repairCaughtError));
@@ -210,7 +227,13 @@ export function useAccount() {
         setBanCheckLoading(false);
       }
     },
-    [refreshBan, refreshCoinBalance, refreshProfile, refreshStats],
+    [
+      refreshAdminStatus,
+      refreshBan,
+      refreshCoinBalance,
+      refreshProfile,
+      refreshStats,
+    ],
   );
 
   useEffect(() => {
@@ -607,6 +630,51 @@ export function useAccount() {
     [],
   );
 
+  const getAdminUsers = useCallback(async (): Promise<AdminUser[]> => {
+    const { data, error: rpcError } =
+      await supabase.schema("public").rpc("get_admin_users", {});
+
+    if (rpcError) {
+      throw rpcError;
+    }
+
+    return data;
+  }, []);
+
+  const setUserAdmin = useCallback(
+    async (username: string, isAdminValue: boolean) => {
+      const { data, error: rpcError } =
+        await supabase.schema("public").rpc("admin_set_user_admin", {
+          p_username: username,
+          p_is_admin: isAdminValue,
+        });
+
+      if (rpcError) {
+        throw rpcError;
+      }
+
+      return data;
+    },
+    [],
+  );
+
+  const getAdminCoinGrantStatus = useCallback(
+    async (): Promise<AdminCoinGrantStatus> => {
+      const { data, error: rpcError } =
+        await supabase.schema("public").rpc(
+          "get_admin_coin_grant_status",
+          {},
+        );
+
+      if (rpcError) {
+        throw rpcError;
+      }
+
+      return data;
+    },
+    [],
+  );
+
   const unbanPlayer = useCallback(async (username: string) => {
     const { data, error: rpcError } =
       await supabase.schema("public").rpc(
@@ -775,6 +843,7 @@ export function useAccount() {
   return {
     session,
     profile,
+    isAdmin,
     stats,
     coinBalance,
     coinBalanceError,
@@ -798,6 +867,9 @@ export function useAccount() {
     saveTypingResult,
     saveSpellingWord,
     getBannedPlayers,
+    getAdminUsers,
+    setUserAdmin,
+    getAdminCoinGrantStatus,
     banPlayer,
     grantCoins,
     unbanPlayer,
